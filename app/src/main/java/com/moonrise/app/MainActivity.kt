@@ -90,6 +90,73 @@ fun calculateMoonPhase(date: LocalDate): MoonPhase {
     return MoonPhase(fraction, illumination, name)
 }
 
+data class MoonTimes(
+    val moonrise: String,
+    val moonset: String
+)
+
+fun fetchMoonTimes(
+    date: LocalDate,
+    latitude: Double,
+    longitude: Double
+): MoonTimes {
+
+    val dateText = date.toString()
+
+    val urlString =
+        "https://aa.usno.navy.mil/api/rstt/oneday" +
+        "?date=$dateText" +
+        "&coords=$latitude,$longitude" +
+        "&tz=5.5"
+
+    val connection = URL(urlString)
+        .openConnection() as HttpURLConnection
+
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+
+        val response = connection.inputStream
+            .bufferedReader()
+            .use { it.readText() }
+
+        val root = JSONObject(response)
+
+        if (root.has("error")) {
+            throw Exception(root.getString("error"))
+        }
+
+        val data = root
+            .getJSONObject("properties")
+            .getJSONObject("data")
+
+        val moonData = data.getJSONArray("moondata")
+
+        var rise = "--:--"
+        var set = "--:--"
+
+        for (i in 0 until moonData.length()) {
+            val item = moonData.getJSONObject(i)
+
+            val phenomenon = item.getString("phen")
+            val time = item.getString("time")
+
+            if (time != "null") {
+                when (phenomenon.lowercase()) {
+                    "rise" -> rise = time
+                    "set" -> set = time
+                }
+            }
+        }
+
+        return MoonTimes(rise, set)
+
+    } finally {
+        connection.disconnect()
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
