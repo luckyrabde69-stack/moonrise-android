@@ -1,4 +1,5 @@
 package com.moonrise.app
+import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -281,7 +282,7 @@ var loadingTimings by remember {
         calculateMoonPhase(selectedDate)
     }
 
-LaunchedEffect(selectedDate, latitude, longitude) {
+    LaunchedEffect(selectedDate, latitude, longitude) {
     val lat = latitude
     val lon = longitude
 
@@ -291,7 +292,33 @@ LaunchedEffect(selectedDate, latitude, longitude) {
         timingMessage = "Select a location to calculate"
         return@LaunchedEffect
     }
+        
+    LaunchedEffect(
+    phase,
+    moonriseTime,
+    moonsetTime,
+    locationLabel
+) {
+    val prefs = context.getSharedPreferences(
+        "moonrise_data",
+        Context.MODE_PRIVATE
+    )
 
+    prefs.edit()
+        .putString("moon_phase", phase.name)
+        .putString(
+            "illumination",
+            (phase.illumination * 100).roundToInt().toString()
+        )
+        .putString("moonrise", moonriseTime)
+        .putString("moonset", moonsetTime)
+        .putString("location", locationLabel)
+        .apply()
+
+    withContext(Dispatchers.IO) {
+        MoonriseWidget().updateAll(context)
+    }
+}
     loadingTimings = true
     timingMessage = "Calculating lunar timings..."
 
