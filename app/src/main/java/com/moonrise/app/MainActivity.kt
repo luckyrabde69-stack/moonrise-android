@@ -262,7 +262,21 @@ fun MoonriseApp() {
     var longitude by remember {
         mutableStateOf<Double?>(null)
     }
+    var moonriseTime by remember {
+    mutableStateOf("--:--")
+}
 
+var moonsetTime by remember {
+    mutableStateOf("--:--")
+}
+
+var timingMessage by remember {
+    mutableStateOf("Awaiting calculation")
+}
+
+var loadingTimings by remember {
+    mutableStateOf(false)
+}
     val phase = remember(selectedDate) {
         calculateMoonPhase(selectedDate)
     }
