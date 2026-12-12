@@ -1,8 +1,20 @@
 package com.moonrise.app
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Criteria
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,9 +26,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -41,7 +53,6 @@ data class MoonPhase(
 )
 
 fun calculateMoonPhase(date: LocalDate): MoonPhase {
-
     val knownNewMoon = Instant.parse("2000-01-06T18:14:00Z")
 
     val selectedInstant = date
@@ -57,40 +68,20 @@ fun calculateMoonPhase(date: LocalDate): MoonPhase {
         SYNODIC_MONTH) % SYNODIC_MONTH / SYNODIC_MONTH
 
     val angle = 2.0 * Math.PI * fraction
-
     val illumination = (1.0 - cos(angle)) / 2.0
 
     val name = when {
-        fraction < 0.03 || fraction >= 0.97 ->
-            "New Moon"
-
-        fraction < 0.22 ->
-            "Waxing Crescent"
-
-        fraction < 0.28 ->
-            "First Quarter"
-
-        fraction < 0.47 ->
-            "Waxing Gibbous"
-
-        fraction < 0.53 ->
-            "Full Moon"
-
-        fraction < 0.72 ->
-            "Waning Gibbous"
-
-        fraction < 0.78 ->
-            "Last Quarter"
-
-        else ->
-            "Waning Crescent"
+        fraction < 0.03 || fraction >= 0.97 -> "New Moon"
+        fraction < 0.22 -> "Waxing Crescent"
+        fraction < 0.28 -> "First Quarter"
+        fraction < 0.47 -> "Waxing Gibbous"
+        fraction < 0.53 -> "Full Moon"
+        fraction < 0.72 -> "Waning Gibbous"
+        fraction < 0.78 -> "Last Quarter"
+        else -> "Waning Crescent"
     }
 
-    return MoonPhase(
-        fraction = fraction,
-        illumination = illumination,
-        name = name
-    )
+    return MoonPhase(fraction, illumination, name)
 }
 
 class MainActivity : ComponentActivity() {
@@ -103,9 +94,65 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+fun requestDeviceLocation(
+    context: Context,
+    onResult: (Location?) -> Unit
+) {
+    val manager = context.getSystemService(
+        Context.LOCATION_SERVICE
+    ) as LocationManager
+
+    val criteria = Criteria().apply {
+        accuracy = Criteria.ACCURACY_FINE
+    }
+
+    val provider = manager.getBestProvider(criteria, true)
+        ?: if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            LocationManager.GPS_PROVIDER
+        } else if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            LocationManager.NETWORK_PROVIDER
+        } else {
+            null
+        }
+
+    if (provider == null) {
+        onResult(null)
+        return
+    }
+
+    try {
+        manager.requestSingleUpdate(
+            provider,
+            object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    onResult(location)
+                }
+
+                override fun onProviderEnabled(provider: String) {}
+
+                override fun onProviderDisabled(provider: String) {
+                    onResult(null)
+                }
+
+                @Deprecated("Deprecated in Android")
+                override fun onStatusChanged(
+                    provider: String?,
+                    status: Int,
+                    extras: Bundle?
+                ) {}
+            },
+            Looper.getMainLooper()
+        )
+    } catch (e: SecurityException) {
+        onResult(null)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoonriseApp() {
+
+    val context = LocalContext.current
 
     var selectedDate by remember {
         mutableStateOf(LocalDate.now())
@@ -115,9 +162,83 @@ fun MoonriseApp() {
         mutableStateOf(false)
     }
 
+    var cityQuery by remember {
+        mutableStateOf("")
+    }
+
+    var locationLabel by remember {
+        mutableStateOf("Location not selected")
+    }
+
+    var locationDetails by remember {
+        mutableStateOf("GPS or choose a city")
+    }
+
+    var locationMessage by remember {
+        mutableStateOf("")
+    }
+
+    var searching by remember {
+        mutableStateOf(false)
+    }
+
+    var latitude by remember {
+        mutableStateOf<Double?>(null)
+    }
+
+    var longitude by remember {
+        mutableStateOf<Double?>(null)
+    }
+
     val phase = remember(selectedDate) {
         calculateMoonPhase(selectedDate)
     }
+
+    fun updateLocation(
+        lat: Double,
+        lon: Double,
+        label: String
+    ) {
+        latitude = lat
+        longitude = lon
+        locationLabel = label
+        locationDetails = String.format(
+            Locale.US,
+            "%.4f, %.4f",
+            lat,
+            lon
+        )
+        locationMessage = "Location selected successfully"
+    }
+
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { permissions ->
+
+            val granted =
+                permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
+            if (granted) {
+                locationMessage = "Getting your location..."
+
+                requestDeviceLocation(context) { location ->
+                    if (location != null) {
+                        updateLocation(
+                            location.latitude,
+                            location.longitude,
+                            "Current location"
+                        )
+                    } else {
+                        locationMessage =
+                            "Unable to get location. Check GPS settings."
+                    }
+                }
+            } else {
+                locationMessage = "Location permission denied"
+            }
+        }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -202,15 +323,6 @@ fun MoonriseApp() {
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    "TAP TO CHANGE DATE",
-                    color = Muted,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.5.sp
-                )
-
                 Spacer(Modifier.height(20.dp))
 
                 Box(
@@ -220,8 +332,8 @@ fun MoonriseApp() {
                     contentAlignment = Alignment.Center
                 ) {
                     MoonDrawing(
-                        phase = phase.fraction,
-                        illumination = phase.illumination
+                        phase.fraction,
+                        phase.illumination
                     )
                 }
 
@@ -290,29 +402,159 @@ fun MoonriseApp() {
                     color = CardColor,
                     shape = RoundedCornerShape(18.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(18.dp)
                     ) {
                         Text(
-                            "◎",
+                            locationLabel,
                             color = MoonColor,
-                            fontSize = 25.sp
+                            fontSize = 16.sp
                         )
 
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.height(5.dp))
 
-                        Column {
-                            Text(
-                                "Location not selected",
-                                color = MoonColor,
-                                fontSize = 15.sp
+                        Text(
+                            locationDetails,
+                            color = Muted,
+                            fontSize = 12.sp
+                        )
+
+                        Spacer(Modifier.height(14.dp))
+
+                        Button(
+                            onClick = {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                    )
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MoonColor,
+                                contentColor = Black
                             )
+                        ) {
+                            Text("◎  USE CURRENT LOCATION")
+                        }
 
-                            Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(18.dp))
+
+                        HorizontalDivider(
+                            color = Color(0xFF303030)
+                        )
+
+                        Spacer(Modifier.height(18.dp))
+
+                        Text(
+                            "OR SEARCH A CITY",
+                            color = Muted,
+                            fontSize = 10.sp,
+                            letterSpacing = 2.sp
+                        )
+
+                        Spacer(Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = cityQuery,
+                            onValueChange = {
+                                cityQuery = it
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = {
+                                Text("Enter city name")
+                            },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = MoonColor,
+                                unfocusedTextColor = MoonColor,
+                                focusedBorderColor = MoonColor,
+                                unfocusedBorderColor = Color(0xFF444444),
+                                cursorColor = MoonColor
+                            )
+                        )
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Button(
+                            onClick = {
+                                if (cityQuery.isBlank()) {
+                                    locationMessage =
+                                        "Please enter a city name"
+                                } else {
+                                    searching = true
+                                    locationMessage = "Searching city..."
+
+                                    Thread {
+                                        try {
+                                            val geocoder = Geocoder(
+                                                context,
+                                                Locale.getDefault()
+                                            )
+
+                                            @Suppress("DEPRECATION")
+                                            val results =
+                                                geocoder.getFromLocationName(
+                                                    cityQuery.trim(),
+                                                    1
+                                                )
+
+                                            val address =
+                                                results?.firstOrNull()
+
+                                            Handler(
+                                                Looper.getMainLooper()
+                                            ).post {
+                                                searching = false
+
+                                                if (address != null) {
+                                                    val cityName =
+                                                        address.locality
+                                                            ?: address.subAdminArea
+                                                            ?: address.featureName
+                                                            ?: cityQuery.trim()
+
+                                                    updateLocation(
+                                                        address.latitude,
+                                                        address.longitude,
+                                                        cityName
+                                                    )
+                                                } else {
+                                                    locationMessage =
+                                                        "City not found. Try another name."
+                                                }
+                                            }
+                                        } catch (e: Exception) {
+                                            Handler(
+                                                Looper.getMainLooper()
+                                            ).post {
+                                                searching = false
+                                                locationMessage =
+                                                    "Search failed. Check internet."
+                                            }
+                                        }
+                                    }.start()
+                                }
+                            },
+                            enabled = !searching,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF252525),
+                                contentColor = MoonColor
+                            )
+                        ) {
+                            Text(
+                                if (searching) "SEARCHING..."
+                                else "SEARCH CITY"
+                            )
+                        }
+
+                        if (locationMessage.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
 
                             Text(
-                                "GPS or choose a city",
+                                locationMessage,
                                 color = Muted,
                                 fontSize = 12.sp
                             )
@@ -335,7 +577,6 @@ fun MoonriseApp() {
     }
 
     if (showDatePicker) {
-
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis =
                 selectedDate.toEpochDay() * 86400000L
@@ -371,15 +612,7 @@ fun MoonriseApp() {
                 }
             }
         ) {
-            DatePicker(
-                state = datePickerState,
-                title = {
-                    Text(
-                        "Choose a date",
-                        modifier = Modifier.padding(24.dp)
-                    )
-                }
-            )
+            DatePicker(state = datePickerState)
         }
     }
 }
@@ -399,7 +632,6 @@ fun MoonDrawing(
             size.height / 2
         )
 
-        // Soft lunar glow
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -414,7 +646,6 @@ fun MoonDrawing(
             center = center
         )
 
-        // Illuminated lunar surface
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -433,7 +664,6 @@ fun MoonDrawing(
             center = center
         )
 
-        // Shadow changes with the lunar phase
         val shadowOffset = if (phase <= 0.5) {
             -2f * radius * illumination.toFloat()
         } else {
@@ -449,7 +679,6 @@ fun MoonDrawing(
             )
         )
 
-        // Subtle lunar craters
         val craters = listOf(
             Triple(-0.35f, -0.35f, 0.12f),
             Triple(0.20f, -0.48f, 0.09f),
