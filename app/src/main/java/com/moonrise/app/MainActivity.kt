@@ -281,6 +281,40 @@ var loadingTimings by remember {
         calculateMoonPhase(selectedDate)
     }
 
+LaunchedEffect(selectedDate, latitude, longitude) {
+    val lat = latitude
+    val lon = longitude
+
+    if (lat == null || lon == null) {
+        moonriseTime = "--:--"
+        moonsetTime = "--:--"
+        timingMessage = "Select a location to calculate"
+        return@LaunchedEffect
+    }
+
+    loadingTimings = true
+    timingMessage = "Calculating lunar timings..."
+
+    try {
+        val result = withContext(Dispatchers.IO) {
+            fetchMoonTimes(selectedDate, lat, lon)
+        }
+
+        moonriseTime = result.moonrise
+        moonsetTime = result.moonset
+
+        timingMessage = "Timings calculated successfully"
+
+    } catch (e: Exception) {
+        moonriseTime = "--:--"
+        moonsetTime = "--:--"
+        timingMessage = "Unable to fetch timings. Check internet."
+
+    } finally {
+        loadingTimings = false
+    }
+}
+
     fun updateLocation(
         lat: Double,
         lon: Double,
