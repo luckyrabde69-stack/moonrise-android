@@ -9,4 +9,4 @@
     android:initialLayout="@android:layout/simple_list_item_1"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:description="MOONRISE home screen widget" />
+    android:description="@android:string/untitled" />
