@@ -496,15 +496,21 @@ LaunchedEffect(selectedDate, latitude, longitude) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    TimingCard(
-                        "MOONRISE",
-                        Modifier.weight(1f)
-                    )
+                    
+TimingCard(
+    title = "MOONRISE",
+    time = moonriseTime,
+    status = if (loadingTimings) "Calculating..." else timingMessage,
+    modifier = Modifier.weight(1f)
+)
 
-                    TimingCard(
-                        "MOONSET",
-                        Modifier.weight(1f)
-                    )
+TimingCard(
+    title = "MOONSET",
+    time = moonsetTime,
+    status = if (loadingTimings) "Calculating..." else timingMessage,
+    modifier = Modifier.weight(1f)
+)
+
                 }
 
                 Spacer(Modifier.height(28.dp))
@@ -834,6 +840,8 @@ fun MoonDrawing(
 @Composable
 fun TimingCard(
     title: String,
+    time: String,
+    status: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -854,7 +862,7 @@ fun TimingCard(
             Spacer(Modifier.height(14.dp))
 
             Text(
-                "--:--",
+                time,
                 color = MoonColor,
                 fontSize = 27.sp
             )
@@ -862,7 +870,7 @@ fun TimingCard(
             Spacer(Modifier.height(5.dp))
 
             Text(
-                "Awaiting calculation",
+                status,
                 color = Muted,
                 fontSize = 10.sp
             )
