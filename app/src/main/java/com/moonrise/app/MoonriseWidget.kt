@@ -17,7 +17,6 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -25,19 +24,19 @@ import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.width
 import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.unit.ColorProvider
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private val Gold = Color(0xFFF4EBD4)
 private val Muted = Color(0xFF858585)
-private val Background = Color(0xCC10141B)
 
 class MoonriseWidget : GlanceAppWidget() {
 
@@ -96,36 +95,43 @@ private suspend fun updateMoonData(
     val lat = prefs.getString("latitude", null)?.toDoubleOrNull()
     val lon = prefs.getString("longitude", null)?.toDoubleOrNull()
 
-    var rise = "--:--"
-    var set = "--:--"
-
-    if (lat != null && lon != null) {
-        try {
-            val times = withContext(Dispatchers.IO) {
-                fetchMoonTimes(newDate, lat, lon)
-            }
-
-            rise = times.moonrise
-            set = times.moonset
-
-        } catch (e: Exception) {
-            rise = "--:--"
-            set = "--:--"
-        }
-    }
-
-    prefs.edit()
+    // Update the date and phase immediately.
+    val editor = prefs.edit()
         .putString("selected_date", newDate.toString())
         .putString("moon_phase", phase.name)
         .putString(
             "illumination",
             (phase.illumination * 100).toInt().toString()
         )
-        .putString("moonrise", rise)
-        .putString("moonset", set)
-        .apply()
 
+    if (dateChange != 0) {
+        editor.putString("moonrise", "--:--")
+        editor.putString("moonset", "--:--")
+    }
+
+    editor.apply()
+
+    // Show the updated widget immediately.
     MoonriseWidget().update(context, glanceId)
+
+    // Fetch moon timings separately in the background.
+    if (lat != null && lon != null) {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val times = fetchMoonTimes(newDate, lat, lon)
+
+                prefs.edit()
+                    .putString("moonrise", times.moonrise)
+                    .putString("moonset", times.moonset)
+                    .apply()
+
+                MoonriseWidget().update(context, glanceId)
+
+            } catch (e: Exception) {
+                // Keep the widget responsive if the network fails.
+            }
+        }
+    }
 }
 
 class PreviousDateAction : ActionCallback {
@@ -185,7 +191,6 @@ fun WidgetContent(context: Context) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Background)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -205,9 +210,7 @@ fun WidgetContent(context: Context) {
             )
 
             Spacer(
-                GlanceModifier
-                    .width(0.dp)
-                    .defaultWeight()
+                GlanceModifier.defaultWeight()
             )
 
             Text(
@@ -337,9 +340,7 @@ fun WidgetContent(context: Context) {
             )
 
             Spacer(
-                GlanceModifier
-                    .width(0.dp)
-                    .defaultWeight()
+                GlanceModifier.defaultWeight()
             )
 
             Text(
@@ -351,9 +352,7 @@ fun WidgetContent(context: Context) {
             )
 
             Spacer(
-                GlanceModifier
-                    .width(0.dp)
-                    .defaultWeight()
+                GlanceModifier.defaultWeight()
             )
 
             Text(
