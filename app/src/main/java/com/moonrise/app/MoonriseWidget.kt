@@ -8,13 +8,13 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceComposable
-import androidx.glance.action.ActionCallback
 import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionRunCallback
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.update
 import androidx.glance.background
@@ -22,6 +22,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -36,16 +37,10 @@ import java.time.LocalDate
 
 private val Gold = Color(0xFFF4EBD4)
 private val Muted = Color(0xFF858585)
-
-// Dark translucent background
 private val Background = Color(0xCC10141B)
 
 class MoonriseWidget : GlanceAppWidget() {
-
-    override suspend fun provideGlance(
-        context: Context,
-        id: GlanceId
-    ) {
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             WidgetContent(context)
         }
@@ -53,9 +48,7 @@ class MoonriseWidget : GlanceAppWidget() {
 }
 
 class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
-
-    override val glanceAppWidget: GlanceAppWidget =
-        MoonriseWidget()
+    override val glanceAppWidget: GlanceAppWidget = MoonriseWidget()
 }
 
 private fun moonEmoji(phase: String): String {
@@ -84,10 +77,7 @@ private suspend fun updateMoonData(
 
     val currentDate = try {
         LocalDate.parse(
-            prefs.getString(
-                "selected_date",
-                LocalDate.now().toString()
-            )
+            prefs.getString("selected_date", LocalDate.now().toString())
         )
     } catch (e: Exception) {
         LocalDate.now()
@@ -110,7 +100,6 @@ private suspend fun updateMoonData(
 
             rise = times.moonrise
             set = times.moonset
-
         } catch (e: Exception) {
             rise = "--:--"
             set = "--:--"
@@ -164,37 +153,17 @@ class RefreshMoonAction : ActionCallback {
 @Composable
 @GlanceComposable
 fun WidgetContent(context: Context) {
-
     val prefs = context.getSharedPreferences(
         "moonrise_data",
         Context.MODE_PRIVATE
     )
 
-    val phase = prefs.getString(
-        "moon_phase",
-        "New Moon"
-    ) ?: "New Moon"
-
-    val illumination = prefs.getString(
-        "illumination",
-        "--"
-    ) ?: "--"
-
-    val rise = prefs.getString(
-        "moonrise",
-        "--:--"
-    ) ?: "--:--"
-
-    val set = prefs.getString(
-        "moonset",
-        "--:--"
-    ) ?: "--:--"
-
-    val location = prefs.getString(
-        "location",
-        "Select location"
-    ) ?: "Select location"
-
+    val phase = prefs.getString("moon_phase", "New Moon") ?: "New Moon"
+    val illumination = prefs.getString("illumination", "--") ?: "--"
+    val rise = prefs.getString("moonrise", "--:--") ?: "--:--"
+    val set = prefs.getString("moonset", "--:--") ?: "--:--"
+    val location = prefs.getString("location", "Select location")
+        ?: "Select location"
     val date = prefs.getString(
         "selected_date",
         LocalDate.now().toString()
@@ -207,12 +176,9 @@ fun WidgetContent(context: Context) {
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
-        // HEADER
-
+        // Header
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Horizontal.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -223,6 +189,8 @@ fun WidgetContent(context: Context) {
                     fontWeight = FontWeight.Bold
                 )
             )
+
+            Spacer(GlanceModifier.defaultWeight())
 
             Text(
                 text = "↻",
@@ -238,8 +206,7 @@ fun WidgetContent(context: Context) {
 
         Spacer(GlanceModifier.height(4.dp))
 
-        // LOCATION
-
+        // Location shortcut
         Text(
             text = "⌖  $location",
             modifier = GlanceModifier.clickable(
@@ -253,8 +220,7 @@ fun WidgetContent(context: Context) {
 
         Spacer(GlanceModifier.height(10.dp))
 
-        // MOON PHASE
-
+        // Moon phase
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -287,13 +253,10 @@ fun WidgetContent(context: Context) {
 
         Spacer(GlanceModifier.height(12.dp))
 
-        // LUNAR TIMINGS
-
+        // Moonrise and moonset
         Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Horizontal.SpaceBetween
+            modifier = GlanceModifier.fillMaxWidth()
         ) {
-
             Column(
                 modifier = GlanceModifier.defaultWeight()
             ) {
@@ -337,14 +300,11 @@ fun WidgetContent(context: Context) {
 
         Spacer(GlanceModifier.height(12.dp))
 
-        // DATE NAVIGATION
-
+        // Date navigation
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Horizontal.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Text(
                 text = "‹",
                 modifier = GlanceModifier.clickable(
@@ -356,6 +316,8 @@ fun WidgetContent(context: Context) {
                 )
             )
 
+            Spacer(GlanceModifier.defaultWeight())
+
             Text(
                 text = date,
                 style = TextStyle(
@@ -363,6 +325,8 @@ fun WidgetContent(context: Context) {
                     fontSize = 11.sp
                 )
             )
+
+            Spacer(GlanceModifier.defaultWeight())
 
             Text(
                 text = "›",
