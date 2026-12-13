@@ -1,11 +1,10 @@
 package com.moonrise.app
-import androidx.glance.appwidget.updateAll
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
 import java.net.HttpURLConnection
-import java.time.LocalTime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -38,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.appwidget.updateAll
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
@@ -263,84 +263,92 @@ fun MoonriseApp() {
     var longitude by remember {
         mutableStateOf<Double?>(null)
     }
+
     var moonriseTime by remember {
-    mutableStateOf("--:--")
-}
+        mutableStateOf("--:--")
+    }
 
-var moonsetTime by remember {
-    mutableStateOf("--:--")
-}
+    var moonsetTime by remember {
+        mutableStateOf("--:--")
+    }
 
-var timingMessage by remember {
-    mutableStateOf("Awaiting calculation")
-}
+    var timingMessage by remember {
+        mutableStateOf("Awaiting calculation")
+    }
 
-var loadingTimings by remember {
-    mutableStateOf(false)
-}
+    var loadingTimings by remember {
+        mutableStateOf(false)
+    }
+
     val phase = remember(selectedDate) {
         calculateMoonPhase(selectedDate)
     }
 
+    // MOONRISE AND MOONSET CALCULATION
+
     LaunchedEffect(selectedDate, latitude, longitude) {
-    val lat = latitude
-    val lon = longitude
 
-    if (lat == null || lon == null) {
-        moonriseTime = "--:--"
-        moonsetTime = "--:--"
-        timingMessage = "Select a location to calculate"
-        return@LaunchedEffect
-    }
-        
-    LaunchedEffect(
-    phase,
-    moonriseTime,
-    moonsetTime,
-    locationLabel
-) {
-    val prefs = context.getSharedPreferences(
-        "moonrise_data",
-        Context.MODE_PRIVATE
-    )
+        val lat = latitude
+        val lon = longitude
 
-    prefs.edit()
-        .putString("moon_phase", phase.name)
-        .putString(
-            "illumination",
-            (phase.illumination * 100).roundToInt().toString()
-        )
-        .putString("moonrise", moonriseTime)
-        .putString("moonset", moonsetTime)
-        .putString("location", locationLabel)
-        .apply()
-
-    withContext(Dispatchers.IO) {
-        MoonriseWidget().updateAll(context)
-    }
-}
-    loadingTimings = true
-    timingMessage = "Calculating lunar timings..."
-
-    try {
-        val result = withContext(Dispatchers.IO) {
-            fetchMoonTimes(selectedDate, lat, lon)
+        if (lat == null || lon == null) {
+            moonriseTime = "--:--"
+            moonsetTime = "--:--"
+            timingMessage = "Select a location to calculate"
+            return@LaunchedEffect
         }
 
-        moonriseTime = result.moonrise
-        moonsetTime = result.moonset
+        loadingTimings = true
+        timingMessage = "Calculating lunar timings..."
 
-        timingMessage = "Timings calculated successfully"
+        try {
+            val result = withContext(Dispatchers.IO) {
+                fetchMoonTimes(selectedDate, lat, lon)
+            }
 
-    } catch (e: Exception) {
-        moonriseTime = "--:--"
-        moonsetTime = "--:--"
-        timingMessage = "Unable to fetch timings. Check internet."
+            moonriseTime = result.moonrise
+            moonsetTime = result.moonset
 
-    } finally {
-        loadingTimings = false
+            timingMessage = "Timings calculated successfully"
+
+        } catch (e: Exception) {
+            moonriseTime = "--:--"
+            moonsetTime = "--:--"
+            timingMessage = "Unable to fetch timings. Check internet."
+
+        } finally {
+            loadingTimings = false
+        }
     }
-}
+
+    // WIDGET DATA SYNCHRONIZATION
+    // This is a separate LaunchedEffect, NOT inside the previous one.
+
+    LaunchedEffect(
+        phase,
+        moonriseTime,
+        moonsetTime,
+        locationLabel
+    ) {
+
+        val prefs = context.getSharedPreferences(
+            "moonrise_data",
+            Context.MODE_PRIVATE
+        )
+
+        prefs.edit()
+            .putString("moon_phase", phase.name)
+            .putString(
+                "illumination",
+                (phase.illumination * 100).roundToInt().toString()
+            )
+            .putString("moonrise", moonriseTime)
+            .putString("moonset", moonsetTime)
+            .putString("location", locationLabel)
+            .apply()
+
+        MoonriseWidget().updateAll(context)
+    }
 
     fun updateLocation(
         lat: Double,
@@ -350,12 +358,14 @@ var loadingTimings by remember {
         latitude = lat
         longitude = lon
         locationLabel = label
+
         locationDetails = String.format(
             Locale.US,
             "%.4f, %.4f",
             lat,
             lon
         )
+
         locationMessage = "Location selected successfully"
     }
 
@@ -523,21 +533,20 @@ var loadingTimings by remember {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    
-TimingCard(
-    title = "MOONRISE",
-    time = moonriseTime,
-    status = if (loadingTimings) "Calculating..." else timingMessage,
-    modifier = Modifier.weight(1f)
-)
 
-TimingCard(
-    title = "MOONSET",
-    time = moonsetTime,
-    status = if (loadingTimings) "Calculating..." else timingMessage,
-    modifier = Modifier.weight(1f)
-)
+                    TimingCard(
+                        title = "MOONRISE",
+                        time = moonriseTime,
+                        status = if (loadingTimings) "Calculating..." else timingMessage,
+                        modifier = Modifier.weight(1f)
+                    )
 
+                    TimingCard(
+                        title = "MOONSET",
+                        time = moonsetTime,
+                        status = if (loadingTimings) "Calculating..." else timingMessage,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 Spacer(Modifier.height(28.dp))
