@@ -324,31 +324,38 @@ fun MoonriseApp() {
     // WIDGET DATA SYNCHRONIZATION
     // This is a separate LaunchedEffect, NOT inside the previous one.
 
-    LaunchedEffect(
-        phase,
-        moonriseTime,
-        moonsetTime,
-        locationLabel
-    ) {
+    
+LaunchedEffect(
+    phase,
+    selectedDate,
+    latitude,
+    longitude,
+    moonriseTime,
+    moonsetTime,
+    locationLabel
+) {
+    val prefs = context.getSharedPreferences(
+        "moonrise_data",
+        Context.MODE_PRIVATE
+    )
 
-        val prefs = context.getSharedPreferences(
-            "moonrise_data",
-            Context.MODE_PRIVATE
+    prefs.edit()
+        .putString("moon_phase", phase.name)
+        .putString(
+            "illumination",
+            (phase.illumination * 100).roundToInt().toString()
         )
+        .putString("moonrise", moonriseTime)
+        .putString("moonset", moonsetTime)
+        .putString("location", locationLabel)
+        .putString("selected_date", selectedDate.toString())
+        .putString("latitude", latitude?.toString())
+        .putString("longitude", longitude?.toString())
+        .apply()
 
-        prefs.edit()
-            .putString("moon_phase", phase.name)
-            .putString(
-                "illumination",
-                (phase.illumination * 100).roundToInt().toString()
-            )
-            .putString("moonrise", moonriseTime)
-            .putString("moonset", moonsetTime)
-            .putString("location", locationLabel)
-            .apply()
+    MoonriseWidget().updateAll(context)
+}
 
-        MoonriseWidget().updateAll(context)
-    }
 
     fun updateLocation(
         lat: Double,
