@@ -8,9 +8,15 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceComposable
+import androidx.glance.action.ActionCallback
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionRunCallback
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.update
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -24,10 +30,15 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.unit.ColorProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 private val Gold = Color(0xFFF4EBD4)
 private val Muted = Color(0xFF858585)
-private val Background = Color(0xFF000000)
+
+// Dark translucent background
+private val Background = Color(0xCC10141B)
 
 class MoonriseWidget : GlanceAppWidget() {
 
@@ -47,6 +58,109 @@ class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
         MoonriseWidget()
 }
 
+private fun moonEmoji(phase: String): String {
+    return when (phase) {
+        "New Moon" -> "🌑"
+        "Waxing Crescent" -> "🌒"
+        "First Quarter" -> "🌓"
+        "Waxing Gibbous" -> "🌔"
+        "Full Moon" -> "🌕"
+        "Waning Gibbous" -> "🌖"
+        "Last Quarter" -> "🌗"
+        "Waning Crescent" -> "🌘"
+        else -> "🌙"
+    }
+}
+
+private suspend fun updateMoonData(
+    context: Context,
+    glanceId: GlanceId,
+    dateChange: Int
+) {
+    val prefs = context.getSharedPreferences(
+        "moonrise_data",
+        Context.MODE_PRIVATE
+    )
+
+    val currentDate = try {
+        LocalDate.parse(
+            prefs.getString(
+                "selected_date",
+                LocalDate.now().toString()
+            )
+        )
+    } catch (e: Exception) {
+        LocalDate.now()
+    }
+
+    val newDate = currentDate.plusDays(dateChange.toLong())
+    val phase = calculateMoonPhase(newDate)
+
+    val lat = prefs.getString("latitude", null)?.toDoubleOrNull()
+    val lon = prefs.getString("longitude", null)?.toDoubleOrNull()
+
+    var rise = "--:--"
+    var set = "--:--"
+
+    if (lat != null && lon != null) {
+        try {
+            val times = withContext(Dispatchers.IO) {
+                fetchMoonTimes(newDate, lat, lon)
+            }
+
+            rise = times.moonrise
+            set = times.moonset
+
+        } catch (e: Exception) {
+            rise = "--:--"
+            set = "--:--"
+        }
+    }
+
+    prefs.edit()
+        .putString("selected_date", newDate.toString())
+        .putString("moon_phase", phase.name)
+        .putString(
+            "illumination",
+            (phase.illumination * 100).toInt().toString()
+        )
+        .putString("moonrise", rise)
+        .putString("moonset", set)
+        .apply()
+
+    MoonriseWidget().update(context, glanceId)
+}
+
+class PreviousDateAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        updateMoonData(context, glanceId, -1)
+    }
+}
+
+class NextDateAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        updateMoonData(context, glanceId, 1)
+    }
+}
+
+class RefreshMoonAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        updateMoonData(context, glanceId, 0)
+    }
+}
+
 @Composable
 @GlanceComposable
 fun WidgetContent(context: Context) {
@@ -56,14 +170,35 @@ fun WidgetContent(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    val phase = prefs.getString("moon_phase", "MOONRISE") ?: "MOONRISE"
-    val illumination = prefs.getString("illumination", "--") ?: "--"
-    val rise = prefs.getString("moonrise", "--:--") ?: "--:--"
-    val set = prefs.getString("moonset", "--:--") ?: "--:--"
+    val phase = prefs.getString(
+        "moon_phase",
+        "New Moon"
+    ) ?: "New Moon"
+
+    val illumination = prefs.getString(
+        "illumination",
+        "--"
+    ) ?: "--"
+
+    val rise = prefs.getString(
+        "moonrise",
+        "--:--"
+    ) ?: "--:--"
+
+    val set = prefs.getString(
+        "moonset",
+        "--:--"
+    ) ?: "--:--"
+
     val location = prefs.getString(
         "location",
         "Select location"
     ) ?: "Select location"
+
+    val date = prefs.getString(
+        "selected_date",
+        LocalDate.now().toString()
+    ) ?: LocalDate.now().toString()
 
     Column(
         modifier = GlanceModifier
@@ -73,54 +208,90 @@ fun WidgetContent(context: Context) {
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-        Text(
-            text = "MOONRISE",
-            style = TextStyle(
-                color = ColorProvider(Gold),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        Spacer(GlanceModifier.height(4.dp))
-
-        Text(
-            text = location,
-            style = TextStyle(
-                color = ColorProvider(Muted),
-                fontSize = 11.sp
-            )
-        )
-
-        Spacer(GlanceModifier.height(12.dp))
-
-        Text(
-            text = "🌔",
-            style = TextStyle(fontSize = 40.sp)
-        )
-
-        Text(
-            text = phase,
-            style = TextStyle(
-                color = ColorProvider(Gold),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Medium
-            )
-        )
-
-        Text(
-            text = "$illumination% illuminated",
-            style = TextStyle(
-                color = ColorProvider(Muted),
-                fontSize = 11.sp
-            )
-        )
-
-        Spacer(GlanceModifier.height(16.dp))
+        // HEADER
 
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Horizontal.CenterHorizontally
+            horizontalAlignment = Alignment.Horizontal.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "MOONRISE",
+                style = TextStyle(
+                    color = ColorProvider(Gold),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+
+            Text(
+                text = "↻",
+                modifier = GlanceModifier.clickable(
+                    actionRunCallback<RefreshMoonAction>()
+                ),
+                style = TextStyle(
+                    color = ColorProvider(Gold),
+                    fontSize = 25.sp
+                )
+            )
+        }
+
+        Spacer(GlanceModifier.height(4.dp))
+
+        // LOCATION
+
+        Text(
+            text = "⌖  $location",
+            modifier = GlanceModifier.clickable(
+                actionStartActivity<MainActivity>()
+            ),
+            style = TextStyle(
+                color = ColorProvider(Muted),
+                fontSize = 11.sp
+            )
+        )
+
+        Spacer(GlanceModifier.height(10.dp))
+
+        // MOON PHASE
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = moonEmoji(phase),
+                style = TextStyle(fontSize = 42.sp)
+            )
+
+            Column(
+                modifier = GlanceModifier.padding(start = 12.dp)
+            ) {
+                Text(
+                    text = phase,
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+
+                Text(
+                    text = "$illumination% illuminated",
+                    style = TextStyle(
+                        color = ColorProvider(Muted),
+                        fontSize = 11.sp
+                    )
+                )
+            }
+        }
+
+        Spacer(GlanceModifier.height(12.dp))
+
+        // LUNAR TIMINGS
+
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Horizontal.SpaceBetween
         ) {
 
             Column(
@@ -162,6 +333,47 @@ fun WidgetContent(context: Context) {
                     )
                 )
             }
+        }
+
+        Spacer(GlanceModifier.height(12.dp))
+
+        // DATE NAVIGATION
+
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Horizontal.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Text(
+                text = "‹",
+                modifier = GlanceModifier.clickable(
+                    actionRunCallback<PreviousDateAction>()
+                ),
+                style = TextStyle(
+                    color = ColorProvider(Gold),
+                    fontSize = 27.sp
+                )
+            )
+
+            Text(
+                text = date,
+                style = TextStyle(
+                    color = ColorProvider(Muted),
+                    fontSize = 11.sp
+                )
+            )
+
+            Text(
+                text = "›",
+                modifier = GlanceModifier.clickable(
+                    actionRunCallback<NextDateAction>()
+                ),
+                style = TextStyle(
+                    color = ColorProvider(Gold),
+                    fontSize = 27.sp
+                )
+            )
         }
     }
 }
