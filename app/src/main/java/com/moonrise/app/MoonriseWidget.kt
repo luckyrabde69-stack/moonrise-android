@@ -1,10 +1,12 @@
 package com.moonrise.app
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceAppWidget
+import androidx.glance.GlanceComposable
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -13,6 +15,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.defaultWeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -40,11 +43,13 @@ class MoonriseWidget : GlanceAppWidget() {
 }
 
 class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
+
     override val glanceAppWidget: GlanceAppWidget =
         MoonriseWidget()
 }
 
-@androidx.glance.GlanceComposable
+@Composable
+@GlanceComposable
 fun WidgetContent(context: Context) {
 
     val prefs = context.getSharedPreferences(
@@ -56,8 +61,10 @@ fun WidgetContent(context: Context) {
     val illumination = prefs.getString("illumination", "--") ?: "--"
     val rise = prefs.getString("moonrise", "--:--") ?: "--:--"
     val set = prefs.getString("moonset", "--:--") ?: "--:--"
-    val location = prefs.getString("location", "Select location")
-        ?: "Select location"
+    val location = prefs.getString(
+        "location",
+        "Select location"
+    ) ?: "Select location"
 
     Column(
         modifier = GlanceModifier
@@ -70,7 +77,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = "MOONRISE",
             style = TextStyle(
-                color = ColorProvider(Gold),
+                color = ColorProvider(Gold, Gold),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -81,7 +88,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = location,
             style = TextStyle(
-                color = ColorProvider(Muted),
+                color = ColorProvider(Muted, Muted),
                 fontSize = 11.sp
             )
         )
@@ -96,7 +103,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = phase,
             style = TextStyle(
-                color = ColorProvider(Gold),
+                color = ColorProvider(Gold, Gold),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -105,7 +112,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = "$illumination% illuminated",
             style = TextStyle(
-                color = ColorProvider(Muted),
+                color = ColorProvider(Muted, Muted),
                 fontSize = 11.sp
             )
         )
@@ -116,20 +123,22 @@ fun WidgetContent(context: Context) {
             modifier = GlanceModifier.fillMaxWidth(),
             horizontalAlignment = Alignment.Horizontal.CenterHorizontally
         ) {
+
             Column(
                 modifier = GlanceModifier.defaultWeight()
             ) {
                 Text(
                     text = "MOONRISE",
                     style = TextStyle(
-                        color = ColorProvider(Muted),
+                        color = ColorProvider(Muted, Muted),
                         fontSize = 9.sp
                     )
                 )
+
                 Text(
                     text = rise,
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(Gold, Gold),
                         fontSize = 19.sp
                     )
                 )
@@ -141,14 +150,15 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = "MOONSET",
                     style = TextStyle(
-                        color = ColorProvider(Muted),
+                        color = ColorProvider(Muted, Muted),
                         fontSize = 9.sp
                     )
                 )
+
                 Text(
                     text = set,
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(Gold, Gold),
                         fontSize = 19.sp
                     )
                 )
