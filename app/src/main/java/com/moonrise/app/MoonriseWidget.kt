@@ -76,7 +76,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = "MOONRISE",
             style = TextStyle(
-                color = ColorProvider(Gold, Gold),
+                color = ColorProvider(Gold),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -87,7 +87,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = location,
             style = TextStyle(
-                color = ColorProvider(Muted, Muted),
+                color = ColorProvider(Muted),
                 fontSize = 11.sp
             )
         )
@@ -102,7 +102,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = phase,
             style = TextStyle(
-                color = ColorProvider(Gold, Gold),
+                color = ColorProvider(Gold),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -111,7 +111,7 @@ fun WidgetContent(context: Context) {
         Text(
             text = "$illumination% illuminated",
             style = TextStyle(
-                color = ColorProvider(Muted, Muted),
+                color = ColorProvider(Muted),
                 fontSize = 11.sp
             )
         )
@@ -129,7 +129,7 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = "MOONRISE",
                     style = TextStyle(
-                        color = ColorProvider(Muted, Muted),
+                        color = ColorProvider(Muted),
                         fontSize = 9.sp
                     )
                 )
@@ -137,7 +137,7 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = rise,
                     style = TextStyle(
-                        color = ColorProvider(Gold, Gold),
+                        color = ColorProvider(Gold),
                         fontSize = 19.sp
                     )
                 )
@@ -149,7 +149,7 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = "MOONSET",
                     style = TextStyle(
-                        color = ColorProvider(Muted, Muted),
+                        color = ColorProvider(Muted),
                         fontSize = 9.sp
                     )
                 )
@@ -157,7 +157,7 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = set,
                     style = TextStyle(
-                        color = ColorProvider(Gold, Gold),
+                        color = ColorProvider(Gold),
                         fontSize = 19.sp
                     )
                 )
