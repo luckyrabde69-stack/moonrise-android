@@ -333,6 +333,12 @@ fun MoonriseApp() {
 
             timingMessage = "Timings calculated successfully"
 
+            context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+                .edit()
+                .putLong("updated_at", System.currentTimeMillis())
+                .apply()
+            redrawAllWidgets(context)
+
         } catch (e: Exception) {
             moonriseTime = "--:--"
             moonsetTime = "--:--"
@@ -340,6 +346,29 @@ fun MoonriseApp() {
 
         } finally {
             loadingTimings = false
+        }
+    }
+
+    // CITY NAME FOR GPS LOCATIONS
+
+    LaunchedEffect(latitude, longitude, locationLabel) {
+        val lat = latitude
+        val lon = longitude
+
+        if (lat != null && lon != null && locationLabel == "Current location") {
+            val city = withContext(Dispatchers.IO) {
+                try {
+                    @Suppress("DEPRECATION")
+                    val address = Geocoder(context, Locale.getDefault())
+                        .getFromLocation(lat, lon, 1)
+                        ?.firstOrNull()
+                    address?.locality ?: address?.subAdminArea
+                } catch (e: Exception) {
+                    null
+                }
+            }
+
+            if (city != null) locationLabel = city
         }
     }
 

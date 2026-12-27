@@ -33,6 +33,7 @@ import androidx.glance.unit.ColorProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import android.appwidget.AppWidgetManager
@@ -142,6 +143,10 @@ private suspend fun showDate(context: Context, date: LocalDate): Boolean {
     editor.apply()
     redrawAllWidgets(context)
 
+    fun markUpdated() {
+        prefs.edit().putLong("updated_at", System.currentTimeMillis()).apply()
+    }
+
     val lat = prefs.getString("latitude", null)?.toDoubleOrNull() ?: return true
     val lon = prefs.getString("longitude", null)?.toDoubleOrNull() ?: return true
 
@@ -159,6 +164,7 @@ private suspend fun showDate(context: Context, date: LocalDate): Boolean {
             .putString("moonrise", times.moonrise)
             .putString("moonset", times.moonset)
             .apply()
+        markUpdated()
         redrawAllWidgets(context)
     }
     return true
@@ -187,6 +193,16 @@ class DailyRefreshWorker(
 
         prefs.edit().putString("auto_refreshed_on", today.toString()).apply()
         return Result.success()
+    }
+}
+
+class TodayAction : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters
+    ) {
+        showDate(context, LocalDate.now())
     }
 }
 
@@ -244,10 +260,24 @@ fun WidgetContent(context: Context) {
         LocalDate.now().toString()
     ) ?: LocalDate.now().toString()
 
+    val shownDate = try {
+        LocalDate.parse(date)
+    } catch (e: Exception) {
+        LocalDate.now()
+    }
+    val fullMoon = nextFullMoon(shownDate)
+    val daysLeft = ChronoUnit.DAYS.between(shownDate, fullMoon)
+    val fullMoonText = when (daysLeft) {
+        0L -> "Full Moon on this day"
+        1L -> "Next Full Moon in 1 day"
+        else -> "Next Full Moon in $daysLeft days"
+    }
+    val updated = updatedText(prefs.getLong("updated_at", 0L))
+
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
@@ -267,6 +297,17 @@ fun WidgetContent(context: Context) {
 
             Spacer(
                 GlanceModifier.defaultWeight()
+            )
+
+            Text(
+                text = "Today",
+                modifier = GlanceModifier
+                    .padding(end = 14.dp)
+                    .clickable(actionRunCallback<TodayAction>()),
+                style = TextStyle(
+                    color = ColorProvider(Gold),
+                    fontSize = 13.sp
+                )
             )
 
             Text(
@@ -297,7 +338,7 @@ fun WidgetContent(context: Context) {
             )
         )
 
-        Spacer(GlanceModifier.height(10.dp))
+        Spacer(GlanceModifier.height(6.dp))
 
         // MOON PHASE
         Row(
@@ -305,7 +346,7 @@ fun WidgetContent(context: Context) {
         ) {
             Text(
                 text = moonEmoji(phase),
-                style = TextStyle(fontSize = 42.sp)
+                style = TextStyle(fontSize = 36.sp)
             )
 
             Column(
@@ -327,10 +368,18 @@ fun WidgetContent(context: Context) {
                         fontSize = 11.sp
                     )
                 )
+
+                Text(
+                    text = fullMoonText,
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 11.sp
+                    )
+                )
             }
         }
 
-        Spacer(GlanceModifier.height(12.dp))
+        Spacer(GlanceModifier.height(6.dp))
 
         // MOONRISE AND MOONSET
         Row(
@@ -377,7 +426,7 @@ fun WidgetContent(context: Context) {
             }
         }
 
-        Spacer(GlanceModifier.height(12.dp))
+        Spacer(GlanceModifier.height(6.dp))
 
         // DATE NAVIGATION
         Row(
@@ -400,7 +449,7 @@ fun WidgetContent(context: Context) {
             )
 
             Text(
-                text = date,
+                text = shortDate(shownDate),
                 style = TextStyle(
                     color = ColorProvider(Muted),
                     fontSize = 11.sp
@@ -422,5 +471,13 @@ fun WidgetContent(context: Context) {
                 )
             )
         }
+
+        Text(
+            text = updated,
+            style = TextStyle(
+                color = ColorProvider(Muted),
+                fontSize = 9.sp
+            )
+        )
     }
 }
