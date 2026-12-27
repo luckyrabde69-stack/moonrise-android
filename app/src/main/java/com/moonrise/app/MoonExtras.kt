@@ -1,5 +1,6 @@
 package com.moonrise.app
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -7,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,11 +55,25 @@ fun nextFullMoon(date: LocalDate): LocalDate {
 fun shortDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))
 
-fun updatedText(millis: Long): String =
+fun uses24Hour(context: Context): Boolean =
+    context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+        .getBoolean("use_24h", true)
+
+// Times are saved as "21:25"; this shows them in the chosen style.
+fun showTime(time: String, use24: Boolean): String {
+    if (use24) return time
+    return try {
+        LocalTime.parse(time).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+    } catch (e: Exception) {
+        time
+    }
+}
+
+fun updatedText(millis: Long, use24: Boolean): String =
     if (millis == 0L) "Not updated yet"
     else "Updated " + Instant.ofEpochMilli(millis)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH))
+        .format(DateTimeFormatter.ofPattern(if (use24) "d MMM, HH:mm" else "d MMM, h:mm a", Locale.ENGLISH))
 
 // The same moon shape the app draws, as a picture the widget can show.
 fun moonBitmap(fraction: Double, size: Int = 180): Bitmap {

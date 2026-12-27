@@ -45,6 +45,7 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -93,7 +94,7 @@ class MoonriseWidget : GlanceAppWidget() {
     }
 }
 
-class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
+open class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MoonriseWidget()
 
     override fun onUpdate(
@@ -111,9 +112,26 @@ class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        WorkManager.getInstance(context).cancelUniqueWork(DAILY_WORK)
+
+        // Keep refreshing while any size of the widget is still on the home screen.
+        val manager = AppWidgetManager.getInstance(context)
+        val anyLeft = listOf(
+            MoonriseWidgetReceiver::class.java,
+            MoonriseSmallReceiver::class.java,
+            MoonriseSquareReceiver::class.java,
+            MoonriseTallReceiver::class.java,
+            MoonriseWideReceiver::class.java
+        ).any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
+
+        if (!anyLeft) WorkManager.getInstance(context).cancelUniqueWork(DAILY_WORK)
     }
 }
+
+// One entry in the widget list for each starting size.
+class MoonriseSmallReceiver : MoonriseWidgetReceiver()
+class MoonriseSquareReceiver : MoonriseWidgetReceiver()
+class MoonriseTallReceiver : MoonriseWidgetReceiver()
+class MoonriseWideReceiver : MoonriseWidgetReceiver()
 
 private fun savedDate(context: Context): LocalDate {
     val prefs = context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
@@ -246,8 +264,9 @@ fun WidgetContent(context: Context) {
 
     val phase = prefs.getString("moon_phase", "New Moon") ?: "New Moon"
     val illumination = prefs.getString("illumination", "--") ?: "--"
-    val rise = prefs.getString("moonrise", "--:--") ?: "--:--"
-    val set = prefs.getString("moonset", "--:--") ?: "--:--"
+    val use24 = uses24Hour(context)
+    val rise = showTime(prefs.getString("moonrise", "--:--") ?: "--:--", use24)
+    val set = showTime(prefs.getString("moonset", "--:--") ?: "--:--", use24)
 
     val location = prefs.getString(
         "location",
@@ -271,7 +290,7 @@ fun WidgetContent(context: Context) {
         1L -> "Next Full Moon in 1 day"
         else -> "Next Full Moon in $daysLeft days"
     }
-    val updated = updatedText(prefs.getLong("updated_at", 0L))
+    val updated = updatedText(prefs.getLong("updated_at", 0L), use24)
 
     // Show only what fits in the current size.
     val space = LocalSize.current
@@ -297,17 +316,30 @@ fun WidgetContent(context: Context) {
                 contentDescription = phase,
                 modifier = GlanceModifier.size(40.dp)
             )
-            Column(modifier = GlanceModifier.padding(start = 10.dp)) {
+            Column(modifier = GlanceModifier.padding(start = 8.dp)) {
                 Text(
                     text = phase,
                     maxLines = 1,
-                    style = TextStyle(color = ColorProvider(Gold), fontSize = 14.sp)
+                    style = TextStyle(color = ColorProvider(Gold), fontSize = if (narrow) 11.sp else 14.sp)
                 )
-                Text(
-                    text = "↑ $rise   ↓ $set",
-                    maxLines = 1,
-                    style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp)
-                )
+                if (narrow) {
+                    Text(
+                        text = "↑ $rise",
+                        maxLines = 1,
+                        style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp)
+                    )
+                    Text(
+                        text = "↓ $set",
+                        maxLines = 1,
+                        style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp)
+                    )
+                } else {
+                    Text(
+                        text = "↑ $rise   ↓ $set",
+                        maxLines = 1,
+                        style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp)
+                    )
+                }
             }
         }
         return
@@ -318,7 +350,7 @@ fun WidgetContent(context: Context) {
             .fillMaxSize()
             .background(Night)
             .cornerRadius(24.dp)
-            .padding(14.dp),
+            .padding(if (narrow) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
@@ -328,14 +360,16 @@ fun WidgetContent(context: Context) {
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "MOONRISE",
-                    style = TextStyle(
-                        color = ColorProvider(Gold),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                if (!narrow) {
+                    Text(
+                        text = "MOONRISE",
+                        style = TextStyle(
+                            color = ColorProvider(Gold),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                )
+                }
 
                 Spacer(
                     GlanceModifier.defaultWeight()
@@ -396,13 +430,13 @@ fun WidgetContent(context: Context) {
             )
 
             Column(
-                modifier = GlanceModifier.padding(start = 12.dp)
+                modifier = GlanceModifier.padding(start = if (narrow) 6.dp else 12.dp)
             ) {
                 Text(
                     text = phase,
                     style = TextStyle(
                         color = ColorProvider(Gold),
-                        fontSize = 17.sp,
+                        fontSize = if (narrow) 13.sp else 17.sp,
                         fontWeight = FontWeight.Medium
                     )
                 )
@@ -416,7 +450,7 @@ fun WidgetContent(context: Context) {
                 )
 
                 Text(
-                    text = if (narrow) "Full Moon: ${shortDate(fullMoon)}" else fullMoonText,
+                    text = if (narrow) "Full: ${shortDate(fullMoon)}" else fullMoonText,
                     style = TextStyle(
                         color = ColorProvider(Gold),
                         fontSize = 11.sp
@@ -436,7 +470,7 @@ fun WidgetContent(context: Context) {
                     .defaultWeight()
                     .background(CardColor)
                     .cornerRadius(12.dp)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = if (narrow) 6.dp else 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = "MOONRISE",
@@ -450,7 +484,7 @@ fun WidgetContent(context: Context) {
                     text = rise,
                     style = TextStyle(
                         color = ColorProvider(Gold),
-                        fontSize = 19.sp
+                        fontSize = if (narrow) 13.sp else 19.sp
                     )
                 )
             }
@@ -462,7 +496,7 @@ fun WidgetContent(context: Context) {
                     .defaultWeight()
                     .background(CardColor)
                     .cornerRadius(12.dp)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = if (narrow) 6.dp else 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = "MOONSET",
@@ -476,7 +510,7 @@ fun WidgetContent(context: Context) {
                     text = set,
                     style = TextStyle(
                         color = ColorProvider(Gold),
-                        fontSize = 19.sp
+                        fontSize = if (narrow) 13.sp else 19.sp
                     )
                 )
             }

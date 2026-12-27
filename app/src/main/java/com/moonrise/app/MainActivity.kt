@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
@@ -283,6 +286,12 @@ fun MoonriseApp() {
     var timingMessage by remember {
         mutableStateOf("Awaiting calculation")
     }
+
+    var use24 by remember {
+        mutableStateOf(uses24Hour(context))
+    }
+
+    val scope = rememberCoroutineScope()
 
     var loadingTimings by remember {
         mutableStateOf(false)
@@ -620,7 +629,7 @@ LaunchedEffect(
 
                     TimingCard(
                         title = "MOONRISE",
-                        time = moonriseTime,
+                        time = showTime(moonriseTime, use24),
                         status = when {
                             loadingTimings -> "Calculating..."
                             timingMessage.startsWith("Timings calculated") -> "Local time"
@@ -631,7 +640,7 @@ LaunchedEffect(
 
                     TimingCard(
                         title = "MOONSET",
-                        time = moonsetTime,
+                        time = showTime(moonsetTime, use24),
                         status = when {
                             loadingTimings -> "Calculating..."
                             timingMessage.startsWith("Timings calculated") -> "Local time"
@@ -639,6 +648,33 @@ LaunchedEffect(
                         },
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(false to "12 HOUR", true to "24 HOUR").forEach { (value, title) ->
+                        Button(
+                            onClick = {
+                                use24 = value
+                                context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("use_24h", value)
+                                    .apply()
+                                scope.launch { redrawAllWidgets(context) }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (use24 == value) MoonColor else CardColor,
+                                contentColor = if (use24 == value) Black else Muted
+                            )
+                        ) {
+                            Text(title, fontSize = 12.sp)
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(28.dp))
@@ -804,16 +840,6 @@ LaunchedEffect(
                                 else "SEARCH CITY"
                             )
                         }
-
-                        if (locationMessage.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
-
-                            Text(
-                                locationMessage,
-                                color = Muted,
-                                fontSize = 12.sp
-                            )
-                        }
                     }
                 }
 
@@ -826,7 +852,31 @@ LaunchedEffect(
                     letterSpacing = 2.sp
                 )
 
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(110.dp))
+            }
+        }
+    }
+
+    // Pop-up for location messages; it closes by itself.
+    if (locationMessage.isNotEmpty()) {
+        LaunchedEffect(locationMessage) {
+            delay(3500)
+            locationMessage = ""
+        }
+
+        Popup(alignment = Alignment.TopCenter) {
+            Surface(
+                color = MoonColor,
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = 8.dp,
+                modifier = Modifier.statusBarsPadding().padding(20.dp)
+            ) {
+                Text(
+                    locationMessage,
+                    color = Black,
+                    fontSize = 15.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                )
             }
         }
     }

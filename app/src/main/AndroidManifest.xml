@@ -23,6 +23,7 @@
         </activity>
 <receiver
     android:name=".MoonriseWidgetReceiver"
+    android:label="Moonrise 3x3"
     android:exported="true">
 
     <intent-filter>
@@ -34,6 +35,54 @@
         android:resource="@xml/moonrise_widget_info" />
 
 </receiver>
+
+        <receiver
+            android:name=".MoonriseSmallReceiver"
+            android:label="Moonrise 2x1"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/moonrise_widget_small" />
+        </receiver>
+
+        <receiver
+            android:name=".MoonriseSquareReceiver"
+            android:label="Moonrise 2x2"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/moonrise_widget_square" />
+        </receiver>
+
+        <receiver
+            android:name=".MoonriseTallReceiver"
+            android:label="Moonrise 2x3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/moonrise_widget_tall" />
+        </receiver>
+
+        <receiver
+            android:name=".MoonriseWideReceiver"
+            android:label="Moonrise 4x3"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/moonrise_widget_wide" />
+        </receiver>
     </application>
 
 </manifest>

@@ -22,8 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -36,6 +40,23 @@ private fun nextMoonrise(from: Instant, lat: Double, lon: Double): Instant? =
     (1..48 * 60).asSequence()
         .map { from.plusSeconds(it * 60L) }
         .firstOrNull { moonPosition(it, lat, lon).altitude > -0.83 }
+
+// The next moonrise from the same service as the Moon tab, so the two always agree.
+private fun officialMoonrise(from: Instant, lat: Double, lon: Double): Instant? {
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now()
+    return listOf(today, today.plusDays(1), today.plusDays(2))
+        .asSequence()
+        .mapNotNull { day ->
+            try {
+                val time = LocalTime.parse(fetchMoonTimes(day, lat, lon, 5000).moonrise)
+                day.atTime(time).atZone(zone).toInstant()
+            } catch (e: Exception) {
+                null
+            }
+        }
+        .firstOrNull { it.isAfter(from) }
+}
 
 @Composable
 fun FindMoonScreen() {
@@ -98,7 +119,7 @@ fun FindMoonScreen() {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(24.dp).navigationBarsPadding().padding(bottom = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("FIND MOON", color = Cream, fontSize = 22.sp, letterSpacing = 4.sp)
@@ -119,9 +140,15 @@ fun FindMoonScreen() {
         )
 
         if (moon.altitude < -0.83) {
-            val rise = remember(now) { nextMoonrise(now, lat, lon) }
+            // Use the calculated time until the official one arrives, or when offline.
+            val estimate = remember(now) { nextMoonrise(now, lat, lon) }
+            var official by remember { mutableStateOf<Instant?>(null) }
+            LaunchedEffect(Unit) {
+                official = withContext(Dispatchers.IO) { officialMoonrise(Instant.now(), lat, lon) }
+            }
+            val rise = official ?: estimate
             val riseText = rise?.atZone(ZoneId.systemDefault())
-                ?.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+                ?.format(DateTimeFormatter.ofPattern(if (uses24Hour(context)) "HH:mm" else "h:mm a", Locale.ENGLISH))
             Spacer(Modifier.height(8.dp))
             Text(
                 "Below the horizon." + (riseText?.let { " Rises at $it." } ?: ""),
