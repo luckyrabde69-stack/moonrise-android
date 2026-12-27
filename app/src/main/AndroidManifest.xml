@@ -13,19 +13,115 @@
     <application
         android:allowBackup="true"
         android:label="MOONRISE"
+        android:icon="@mipmap/ic_moon_default"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
 
         <activity
             android:name=".MainActivity"
             android:exported="true">
+        </activity>
 
+        <!-- One launcher icon is enabled at a time. -->
+        <activity-alias
+            android:name=".MoonIconDefault"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_default"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon0"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_0"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon1"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_1"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon2"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_2"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon3"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_3"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon4"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_4"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon5"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_5"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon6"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_6"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MoonIcon7"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_moon_7"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 <receiver
     android:name=".MoonriseWidgetReceiver"
     android:label="Moonrise 3x3"

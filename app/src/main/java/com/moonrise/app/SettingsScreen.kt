@@ -29,6 +29,7 @@ fun SettingsScreen() {
 
     var fullAlert by remember { mutableStateOf(prefs.getBoolean("alert_full", false)) }
     var eveningAlert by remember { mutableStateOf(prefs.getBoolean("alert_evening", false)) }
+    var followMoon by remember { mutableStateOf(iconFollowsMoon(context)) }
     var darkness by remember { mutableStateOf(prefs.getInt("widget_darkness", 15).toFloat()) }
 
     fun allowed() = Build.VERSION.SDK_INT < 33 ||
@@ -73,6 +74,17 @@ fun SettingsScreen() {
                     "Notifications are blocked. Allow them in your phone's settings for MOONRISE."
                 else "At most one a day, and never between 10 PM and 9 AM. Needs a saved location."
             )
+        }
+
+        Section("APP ICON") {
+            Toggle("Icon shows the moon phase", followMoon) {
+                followMoon = it
+                buzz(context)
+                prefs.edit().putBoolean("icon_follows", it).apply()
+                updateMoonIcon(context)
+                scheduleMoonIcon(context)
+            }
+            Hint("Your phone may remove the home screen shortcut when the icon changes. If it does, add it again from the app list, or turn this off.")
         }
 
         Section("WIDGET") {
@@ -152,7 +164,8 @@ private fun Toggle(title: String, on: Boolean, change: (Boolean) -> Unit) {
 @Composable
 private fun sliderColors() = SliderDefaults.colors(
     thumbColor = AppTheme.text,
-    activeTrackColor = AppTheme.text
+    activeTrackColor = AppTheme.text,
+    inactiveTrackColor = Color(0xFF333333)
 )
 
 @Composable

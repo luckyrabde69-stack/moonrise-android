@@ -5,6 +5,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URL
 import java.net.HttpURLConnection
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.shape.CircleShape
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -171,6 +175,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         AppTheme.load(this)
+        scheduleMoonIcon(this)
         updateAlerts(this)
 
         setContent {
@@ -707,31 +712,129 @@ LaunchedEffect(
 
                 Spacer(Modifier.height(14.dp))
 
+                val searchCity: () -> Unit = {
+                buzz(context)
+                if (cityQuery.isBlank()) {
+                    locationMessage =
+                        "Please enter a city name"
+                } else {
+                    searching = true
+                    locationMessage = "Searching city..."
+
+                    Thread {
+                        try {
+                            val geocoder = Geocoder(
+                                context,
+                                Locale.getDefault()
+                            )
+
+                            @Suppress("DEPRECATION")
+                            val results =
+                                geocoder.getFromLocationName(
+                                    cityQuery.trim(),
+                                    1
+                                )
+
+                            val address =
+                                results?.firstOrNull()
+
+                            Handler(
+                                Looper.getMainLooper()
+                            ).post {
+                                searching = false
+
+                                if (address != null) {
+                                    val cityName =
+                                        address.locality
+                                            ?: address.subAdminArea
+                                            ?: address.featureName
+                                            ?: cityQuery.trim()
+
+                                    updateLocation(
+                                        address.latitude,
+                                        address.longitude,
+                                        cityName
+                                    )
+                                } else {
+                                    locationMessage =
+                                        "City not found. Try another name."
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Handler(
+                                Looper.getMainLooper()
+                            ).post {
+                                searching = false
+                                locationMessage =
+                                    "Search failed. Check internet."
+                            }
+                        }
+                    }.start()
+                }
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = CardColor,
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(24.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp)
                     ) {
-                        Text(
-                            locationLabel,
-                            color = MoonColor,
-                            fontSize = 16.sp
+                        // Where we are now.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .background(MoonColor.copy(alpha = 0.12f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("⌖", color = MoonColor, fontSize = 24.sp)
+                            }
+
+                            Spacer(Modifier.width(14.dp))
+
+                            Column {
+                                Text(locationLabel, color = MoonColor, fontSize = 20.sp)
+                                Text(locationDetails, color = Muted, fontSize = 12.sp)
+                            }
+                        }
+
+                        Spacer(Modifier.height(18.dp))
+
+                        OutlinedTextField(
+                            value = cityQuery,
+                            onValueChange = {
+                                cityQuery = it
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = {
+                                Text("Search a city", color = Muted)
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(50),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { if (!searching) searchCity() }),
+                            trailingIcon = {
+                                TextButton(
+                                    onClick = { searchCity() },
+                                    enabled = !searching
+                                ) {
+                                    Text(if (searching) "…" else "GO", color = MoonColor)
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = MoonColor,
+                                unfocusedTextColor = MoonColor,
+                                focusedBorderColor = MoonColor,
+                                unfocusedBorderColor = Color(0xFF333333),
+                                cursorColor = MoonColor
+                            )
                         )
 
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(10.dp))
 
-                        Text(
-                            locationDetails,
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-
-                        Button(
+                        TextButton(
                             onClick = {
                                 buzz(context)
                                 permissionLauncher.launch(
@@ -741,125 +844,9 @@ LaunchedEffect(
                                     )
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MoonColor,
-                                contentColor = Black
-                            )
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("◎  USE CURRENT LOCATION")
-                        }
-
-                        Spacer(Modifier.height(18.dp))
-
-                        HorizontalDivider(
-                            color = Color(0xFF303030)
-                        )
-
-                        Spacer(Modifier.height(18.dp))
-
-                        Text(
-                            "OR SEARCH A CITY",
-                            color = Muted,
-                            fontSize = 10.sp,
-                            letterSpacing = 2.sp
-                        )
-
-                        Spacer(Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = cityQuery,
-                            onValueChange = {
-                                cityQuery = it
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = {
-                                Text("Enter city name")
-                            },
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = MoonColor,
-                                unfocusedTextColor = MoonColor,
-                                focusedBorderColor = MoonColor,
-                                unfocusedBorderColor = Color(0xFF444444),
-                                cursorColor = MoonColor
-                            )
-                        )
-
-                        Spacer(Modifier.height(10.dp))
-
-                        Button(
-                            onClick = {
-                                buzz(context)
-                                if (cityQuery.isBlank()) {
-                                    locationMessage =
-                                        "Please enter a city name"
-                                } else {
-                                    searching = true
-                                    locationMessage = "Searching city..."
-
-                                    Thread {
-                                        try {
-                                            val geocoder = Geocoder(
-                                                context,
-                                                Locale.getDefault()
-                                            )
-
-                                            @Suppress("DEPRECATION")
-                                            val results =
-                                                geocoder.getFromLocationName(
-                                                    cityQuery.trim(),
-                                                    1
-                                                )
-
-                                            val address =
-                                                results?.firstOrNull()
-
-                                            Handler(
-                                                Looper.getMainLooper()
-                                            ).post {
-                                                searching = false
-
-                                                if (address != null) {
-                                                    val cityName =
-                                                        address.locality
-                                                            ?: address.subAdminArea
-                                                            ?: address.featureName
-                                                            ?: cityQuery.trim()
-
-                                                    updateLocation(
-                                                        address.latitude,
-                                                        address.longitude,
-                                                        cityName
-                                                    )
-                                                } else {
-                                                    locationMessage =
-                                                        "City not found. Try another name."
-                                                }
-                                            }
-                                        } catch (e: Exception) {
-                                            Handler(
-                                                Looper.getMainLooper()
-                                            ).post {
-                                                searching = false
-                                                locationMessage =
-                                                    "Search failed. Check internet."
-                                            }
-                                        }
-                                    }.start()
-                                }
-                            },
-                            enabled = !searching,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF252525),
-                                contentColor = MoonColor
-                            )
-                        ) {
-                            Text(
-                                if (searching) "SEARCHING..."
-                                else "SEARCH CITY"
-                            )
+                            Text("◎  Use my current location", color = MoonColor, fontSize = 14.sp)
                         }
                     }
                 }

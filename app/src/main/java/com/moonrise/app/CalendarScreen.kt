@@ -2,6 +2,9 @@ package com.moonrise.app
 
 import android.content.Context
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,6 +28,8 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private val FullGold = Color(0xFFFFB84D)
 
 @Composable
 fun CalendarScreen() {
@@ -104,18 +109,52 @@ fun CalendarScreen() {
                                     .padding(vertical = 6.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(
-                                    "${day.dayOfMonth}",
-                                    color = if (full || day == today) AppTheme.text else AppTheme.muted,
-                                    fontSize = 12.sp
-                                )
+                                // Today: filled circle. Full moon: gold number and ring.
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .then(
+                                            if (day == today) Modifier.background(AppTheme.text, CircleShape)
+                                            else Modifier
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "${day.dayOfMonth}",
+                                        color = when {
+                                            day == today -> Color.Black
+                                            full -> FullGold
+                                            else -> AppTheme.muted
+                                        },
+                                        fontSize = 11.sp
+                                    )
+                                }
                                 Spacer(Modifier.height(4.dp))
-                                Image(picture, contentDescription = null, modifier = Modifier.size(26.dp))
+                                Image(
+                                    picture,
+                                    contentDescription = if (full) "Full moon" else null,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .then(
+                                            if (full) Modifier.border(2.dp, FullGold, CircleShape)
+                                            else Modifier
+                                        )
+                                        .padding(3.dp)
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).border(2.dp, FullGold, CircleShape))
+            Text("  Full moon", color = AppTheme.muted, fontSize = 11.sp)
+            Spacer(Modifier.width(20.dp))
+            Box(Modifier.size(10.dp).background(AppTheme.text, CircleShape))
+            Text("  Today", color = AppTheme.muted, fontSize = 11.sp)
         }
 
         Spacer(Modifier.height(16.dp))
