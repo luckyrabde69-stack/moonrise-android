@@ -37,10 +37,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.appwidget.updateAll
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.*
@@ -99,24 +99,30 @@ data class MoonTimes(
 fun fetchMoonTimes(
     date: LocalDate,
     latitude: Double,
-    longitude: Double
+    longitude: Double,
+    timeoutMs: Int = 15000
 ): MoonTimes {
 
     val dateText = date.toString()
+
+    // Time zone of this phone on that date, in hours.
+    val tz = ZoneId.systemDefault().rules
+        .getOffset(date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant())
+        .totalSeconds / 3600.0
 
     val urlString =
         "https://aa.usno.navy.mil/api/rstt/oneday" +
         "?date=$dateText" +
         "&coords=$latitude,$longitude" +
-        "&tz=5.5"
+        "&tz=$tz"
 
     val connection = URL(urlString)
         .openConnection() as HttpURLConnection
 
     try {
         connection.requestMethod = "GET"
-        connection.connectTimeout = 15000
-        connection.readTimeout = 15000
+        connection.connectTimeout = timeoutMs
+        connection.readTimeout = timeoutMs
 
         val response = connection.inputStream
             .bufferedReader()
@@ -228,6 +234,16 @@ fun MoonriseApp() {
 
     val context = LocalContext.current
 
+    // Start from what was saved, so opening the app does not erase it.
+    val saved = remember {
+        context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+    }
+    val savedLat = remember { saved.getString("latitude", null)?.toDoubleOrNull() }
+    val savedLon = remember { saved.getString("longitude", null)?.toDoubleOrNull() }
+    val savedToday = remember {
+        saved.getString("selected_date", null) == LocalDate.now().toString()
+    }
+
     var selectedDate by remember {
         mutableStateOf(LocalDate.now())
     }
@@ -241,11 +257,17 @@ fun MoonriseApp() {
     }
 
     var locationLabel by remember {
-        mutableStateOf("Location not selected")
+        mutableStateOf(saved.getString("location", null) ?: "Location not selected")
     }
 
     var locationDetails by remember {
-        mutableStateOf("GPS or choose a city")
+        mutableStateOf(
+            if (savedLat != null && savedLon != null) {
+                String.format(Locale.US, "%.4f, %.4f", savedLat, savedLon)
+            } else {
+                "GPS or choose a city"
+            }
+        )
     }
 
     var locationMessage by remember {
@@ -257,19 +279,19 @@ fun MoonriseApp() {
     }
 
     var latitude by remember {
-        mutableStateOf<Double?>(null)
+        mutableStateOf(savedLat)
     }
 
     var longitude by remember {
-        mutableStateOf<Double?>(null)
+        mutableStateOf(savedLon)
     }
 
     var moonriseTime by remember {
-        mutableStateOf("--:--")
+        mutableStateOf((if (savedToday) saved.getString("moonrise", null) else null) ?: "--:--")
     }
 
     var moonsetTime by remember {
-        mutableStateOf("--:--")
+        mutableStateOf((if (savedToday) saved.getString("moonset", null) else null) ?: "--:--")
     }
 
     var timingMessage by remember {
@@ -353,7 +375,7 @@ LaunchedEffect(
         .putString("longitude", longitude?.toString())
         .apply()
 
-    MoonriseWidget().updateAll(context)
+    redrawAllWidgets(context)
 }
 
 
