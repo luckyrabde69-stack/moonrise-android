@@ -3,6 +3,7 @@ package com.moonrise.app
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,14 +30,39 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.unit.ColorProvider
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+import android.appwidget.AppWidgetManager
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.currentState
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 
 private val Gold = Color(0xFFF4EBD4)
 private val Muted = Color(0xFF858585)
+
+// Changing this value tells Glance to redraw the widget.
+private val RefreshTick = longPreferencesKey("refresh_tick")
+private const val DAILY_WORK = "moonrise_daily_refresh"
+
+private suspend fun redraw(context: Context, id: GlanceId) {
+    updateAppWidgetState(context, id) { it[RefreshTick] = System.nanoTime() }
+    MoonriseWidget().update(context, id)
+}
+
+suspend fun redrawAllWidgets(context: Context) {
+    GlanceAppWidgetManager(context)
+        .getGlanceIds(MoonriseWidget::class.java)
+        .forEach { redraw(context, it) }
+}
 
 class MoonriseWidget : GlanceAppWidget() {
 
@@ -45,13 +71,34 @@ class MoonriseWidget : GlanceAppWidget() {
         id: GlanceId
     ) {
         provideContent {
-            WidgetContent(context)
+            // A new tick rebuilds the content, so it reads the saved data again.
+            key(currentState(RefreshTick)) {
+                WidgetContent(context)
+            }
         }
     }
 }
 
 class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MoonriseWidget()
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            DAILY_WORK,
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DailyRefreshWorker>(1, TimeUnit.HOURS).build()
+        )
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WorkManager.getInstance(context).cancelUniqueWork(DAILY_WORK)
+    }
 }
 
 private fun moonEmoji(phase: String): String {
@@ -68,69 +115,78 @@ private fun moonEmoji(phase: String): String {
     }
 }
 
-private suspend fun updateMoonData(
-    context: Context,
-    glanceId: GlanceId,
-    dateChange: Int
-) {
-    val prefs = context.getSharedPreferences(
-        "moonrise_data",
-        Context.MODE_PRIVATE
-    )
-
-    val currentDate = try {
-        LocalDate.parse(
-            prefs.getString(
-                "selected_date",
-                LocalDate.now().toString()
-            )
-        )
+private fun savedDate(context: Context): LocalDate {
+    val prefs = context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+    return try {
+        LocalDate.parse(prefs.getString("selected_date", null))
     } catch (e: Exception) {
         LocalDate.now()
     }
+}
 
-    val newDate = currentDate.plusDays(dateChange.toLong())
-    val phase = calculateMoonPhase(newDate)
+// Saves and draws the given date. Returns false if the times could not be fetched.
+private suspend fun showDate(context: Context, date: LocalDate): Boolean {
+    val prefs = context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+    val phase = calculateMoonPhase(date)
 
-    val lat = prefs.getString("latitude", null)?.toDoubleOrNull()
-    val lon = prefs.getString("longitude", null)?.toDoubleOrNull()
-
-    // Update the date and phase immediately.
     val editor = prefs.edit()
-        .putString("selected_date", newDate.toString())
+        .putString("selected_date", date.toString())
         .putString("moon_phase", phase.name)
-        .putString(
-            "illumination",
-            (phase.illumination * 100).toInt().toString()
-        )
+        .putString("illumination", (phase.illumination * 100).roundToInt().toString())
 
-    if (dateChange != 0) {
+    if (date != savedDate(context)) {
         editor.putString("moonrise", "--:--")
         editor.putString("moonset", "--:--")
     }
 
     editor.apply()
+    redrawAllWidgets(context)
 
-    // Show the updated widget immediately.
-    MoonriseWidget().update(context, glanceId)
+    val lat = prefs.getString("latitude", null)?.toDoubleOrNull() ?: return true
+    val lon = prefs.getString("longitude", null)?.toDoubleOrNull() ?: return true
 
-    // Fetch moon timings separately in the background.
-    if (lat != null && lon != null) {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val times = fetchMoonTimes(newDate, lat, lon)
+    // Fetch inside this call so Android keeps the process alive until it finishes.
+    // Short timeouts, because widget taps only get a few seconds.
+    val times = try {
+        withContext(Dispatchers.IO) { fetchMoonTimes(date, lat, lon, 4000) }
+    } catch (e: Exception) {
+        return false
+    }
 
-                prefs.edit()
-                    .putString("moonrise", times.moonrise)
-                    .putString("moonset", times.moonset)
-                    .apply()
+    // Ignore the result if another tap has moved to a different date.
+    if (savedDate(context) == date) {
+        prefs.edit()
+            .putString("moonrise", times.moonrise)
+            .putString("moonset", times.moonset)
+            .apply()
+        redrawAllWidgets(context)
+    }
+    return true
+}
 
-                MoonriseWidget().update(context, glanceId)
+private suspend fun updateMoonData(context: Context, dateChange: Int) {
+    showDate(context, savedDate(context).plusDays(dateChange.toLong()))
+}
 
-            } catch (e: Exception) {
-                // Keep the widget responsive if the network fails.
-            }
+class DailyRefreshWorker(
+    context: Context,
+    params: WorkerParameters
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val context = applicationContext
+        val prefs = context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
+        val today = LocalDate.now()
+
+        // Jump back to today only once per day, so browsing other dates still works.
+        if (prefs.getString("auto_refreshed_on", null) == today.toString()) {
+            return Result.success()
         }
+
+        if (!showDate(context, today)) return Result.retry()
+
+        prefs.edit().putString("auto_refreshed_on", today.toString()).apply()
+        return Result.success()
     }
 }
 
@@ -140,7 +196,7 @@ class PreviousDateAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        updateMoonData(context, glanceId, -1)
+        updateMoonData(context, -1)
     }
 }
 
@@ -150,7 +206,7 @@ class NextDateAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        updateMoonData(context, glanceId, 1)
+        updateMoonData(context, 1)
     }
 }
 
@@ -160,7 +216,7 @@ class RefreshMoonAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        updateMoonData(context, glanceId, 0)
+        updateMoonData(context, 0)
     }
 }
 
