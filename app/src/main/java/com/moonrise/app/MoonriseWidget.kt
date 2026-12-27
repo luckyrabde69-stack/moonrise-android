@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.background
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.layout.size
@@ -74,6 +76,9 @@ suspend fun redrawAllWidgets(context: Context) {
 }
 
 class MoonriseWidget : GlanceAppWidget() {
+
+    // Redraw with the real size whenever the widget is resized.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(
         context: Context,
@@ -268,6 +273,46 @@ fun WidgetContent(context: Context) {
     }
     val updated = updatedText(prefs.getLong("updated_at", 0L))
 
+    // Show only what fits in the current size.
+    val space = LocalSize.current
+    val narrow = space.width < 230.dp
+    val showLocation = space.height >= 145.dp
+    val showHeader = space.height >= 180.dp
+    val showDates = space.height >= 215.dp
+    val showUpdated = space.height >= 235.dp
+    val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
+
+    if (space.height < 125.dp) {
+        Row(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(Night)
+                .cornerRadius(24.dp)
+                .padding(10.dp)
+                .clickable(openApp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                provider = ImageProvider(moonBitmap(calculateMoonPhase(shownDate).fraction)),
+                contentDescription = phase,
+                modifier = GlanceModifier.size(40.dp)
+            )
+            Column(modifier = GlanceModifier.padding(start = 10.dp)) {
+                Text(
+                    text = phase,
+                    maxLines = 1,
+                    style = TextStyle(color = ColorProvider(Gold), fontSize = 14.sp)
+                )
+                Text(
+                    text = "↑ $rise   ↓ $set",
+                    maxLines = 1,
+                    style = TextStyle(color = ColorProvider(Muted), fontSize = 12.sp)
+                )
+            }
+        }
+        return
+    }
+
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -277,64 +322,68 @@ fun WidgetContent(context: Context) {
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-        // HEADER
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "MOONRISE",
-                style = TextStyle(
-                    color = ColorProvider(Gold),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+        if (showHeader) {
+            // HEADER
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "MOONRISE",
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 )
-            )
 
-            Spacer(
-                GlanceModifier.defaultWeight()
-            )
-
-            Text(
-                text = "Today",
-                modifier = GlanceModifier
-                    .padding(end = 14.dp)
-                    .clickable(actionRunCallback<TodayAction>()),
-                style = TextStyle(
-                    color = ColorProvider(Gold),
-                    fontSize = 13.sp
+                Spacer(
+                    GlanceModifier.defaultWeight()
                 )
-            )
 
-            Text(
-                text = "↻",
-                modifier = GlanceModifier.clickable(
-                    actionRunCallback<RefreshMoonAction>()
-                ),
-                style = TextStyle(
-                    color = ColorProvider(Gold),
-                    fontSize = 25.sp
+                Text(
+                    text = "Today",
+                    modifier = GlanceModifier
+                        .padding(end = 14.dp)
+                        .clickable(actionRunCallback<TodayAction>()),
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 13.sp
+                    )
                 )
-            )
+
+                Text(
+                    text = "↻",
+                    modifier = GlanceModifier.clickable(
+                        actionRunCallback<RefreshMoonAction>()
+                    ),
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 25.sp
+                    )
+                )
+            }
+
+            Spacer(GlanceModifier.height(4.dp))
         }
 
-        Spacer(GlanceModifier.height(4.dp))
-
-        // LOCATION SHORTCUT
-        Text(
-            text = "⌖  $location",
-            modifier = GlanceModifier.clickable(
-                actionStartActivity(
-                    Intent(context, MainActivity::class.java)
+        if (showLocation) {
+            // LOCATION SHORTCUT
+            Text(
+                text = "⌖  $location",
+                modifier = GlanceModifier.clickable(
+                    actionStartActivity(
+                        Intent(context, MainActivity::class.java)
+                    )
+                ),
+                style = TextStyle(
+                    color = ColorProvider(Muted),
+                    fontSize = 11.sp
                 )
-            ),
-            style = TextStyle(
-                color = ColorProvider(Muted),
-                fontSize = 11.sp
             )
-        )
 
-        Spacer(GlanceModifier.height(6.dp))
+            Spacer(GlanceModifier.height(6.dp))
+        }
 
         // MOON PHASE
         Row(
@@ -343,7 +392,7 @@ fun WidgetContent(context: Context) {
             Image(
                 provider = ImageProvider(moonBitmap(calculateMoonPhase(shownDate).fraction)),
                 contentDescription = phase,
-                modifier = GlanceModifier.size(56.dp)
+                modifier = GlanceModifier.size(if (narrow) 44.dp else 56.dp).clickable(openApp)
             )
 
             Column(
@@ -367,7 +416,7 @@ fun WidgetContent(context: Context) {
                 )
 
                 Text(
-                    text = fullMoonText,
+                    text = if (narrow) "Full Moon: ${shortDate(fullMoon)}" else fullMoonText,
                     style = TextStyle(
                         color = ColorProvider(Gold),
                         fontSize = 11.sp
@@ -435,56 +484,60 @@ fun WidgetContent(context: Context) {
 
         Spacer(GlanceModifier.height(6.dp))
 
-        // DATE NAVIGATION
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "‹",
-                modifier = GlanceModifier.clickable(
-                    actionRunCallback<PreviousDateAction>()
-                ),
-                style = TextStyle(
-                    color = ColorProvider(Gold),
-                    fontSize = 27.sp
+        if (showDates) {
+            // DATE NAVIGATION
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "‹",
+                    modifier = GlanceModifier.clickable(
+                        actionRunCallback<PreviousDateAction>()
+                    ),
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 27.sp
+                    )
                 )
-            )
 
-            Spacer(
-                GlanceModifier.defaultWeight()
-            )
+                Spacer(
+                    GlanceModifier.defaultWeight()
+                )
 
+                Text(
+                    text = shortDate(shownDate),
+                    style = TextStyle(
+                        color = ColorProvider(Muted),
+                        fontSize = 11.sp
+                    )
+                )
+
+                Spacer(
+                    GlanceModifier.defaultWeight()
+                )
+
+                Text(
+                    text = "›",
+                    modifier = GlanceModifier.clickable(
+                        actionRunCallback<NextDateAction>()
+                    ),
+                    style = TextStyle(
+                        color = ColorProvider(Gold),
+                        fontSize = 27.sp
+                    )
+                )
+            }
+        }
+
+        if (showUpdated) {
             Text(
-                text = shortDate(shownDate),
+                text = updated,
                 style = TextStyle(
                     color = ColorProvider(Muted),
-                    fontSize = 11.sp
-                )
-            )
-
-            Spacer(
-                GlanceModifier.defaultWeight()
-            )
-
-            Text(
-                text = "›",
-                modifier = GlanceModifier.clickable(
-                    actionRunCallback<NextDateAction>()
-                ),
-                style = TextStyle(
-                    color = ColorProvider(Gold),
-                    fontSize = 27.sp
+                    fontSize = 9.sp
                 )
             )
         }
-
-        Text(
-            text = updated,
-            style = TextStyle(
-                color = ColorProvider(Muted),
-                fontSize = 9.sp
-            )
-        )
     }
 }
