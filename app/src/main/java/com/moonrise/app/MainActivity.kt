@@ -51,8 +51,6 @@ private val CardColor = Color(0xFF111111)
 private val MoonColor = Color(0xFFF4EBD4)
 private val Muted = Color(0xFF858585)
 
-private const val SYNODIC_MONTH = 29.530588853
-private const val LUNAR_DAY_MS = 86400000.0
 
 data class MoonPhase(
     val fraction: Double,
@@ -61,29 +59,16 @@ data class MoonPhase(
 )
 
 fun calculateMoonPhase(date: LocalDate): MoonPhase {
-    val knownNewMoon = Instant.parse("2000-01-06T18:14:00Z")
+    val fraction = moonCycleFraction(date)
+    val illumination = (1.0 - cos(2.0 * Math.PI * fraction)) / 2.0
 
-    val selectedInstant = date
-        .atStartOfDay(ZoneOffset.UTC)
-        .toInstant()
-
-    val days = (
-        selectedInstant.toEpochMilli() -
-        knownNewMoon.toEpochMilli()
-    ) / LUNAR_DAY_MS
-
-    val fraction = ((days % SYNODIC_MONTH) +
-        SYNODIC_MONTH) % SYNODIC_MONTH / SYNODIC_MONTH
-
-    val angle = 2.0 * Math.PI * fraction
-    val illumination = (1.0 - cos(angle)) / 2.0
-
+    // "Full Moon" only on the day it actually happens, to match the countdown.
     val name = when {
+        nextFullMoon(date) == date -> "Full Moon"
         fraction < 0.03 || fraction >= 0.97 -> "New Moon"
         fraction < 0.22 -> "Waxing Crescent"
         fraction < 0.28 -> "First Quarter"
-        fraction < 0.47 -> "Waxing Gibbous"
-        fraction < 0.53 -> "Full Moon"
+        fraction < 0.5 -> "Waxing Gibbous"
         fraction < 0.72 -> "Waning Gibbous"
         fraction < 0.78 -> "Last Quarter"
         else -> "Waning Crescent"
@@ -170,7 +155,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MoonriseApp()
+            MoonriseRoot()
         }
     }
 }
