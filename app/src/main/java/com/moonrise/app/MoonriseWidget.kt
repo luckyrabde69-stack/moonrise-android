@@ -58,7 +58,6 @@ import androidx.work.WorkerParameters
 
 private val Gold = Color(0xFFF4EBD4)
 private val Muted = Color(0xFFC4C4C4)
-private val Night = Color(0x26000000) // black at 15% (85% see-through)
 private val CardColor = Color(0x1A000000) // slightly darker patch behind the times
 
 // Changing this value tells Glance to redraw the widget.
@@ -301,11 +300,14 @@ fun WidgetContent(context: Context) {
     val showUpdated = space.height >= 235.dp
     val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
 
+    val darkness = prefs.getInt("widget_darkness", 15).coerceIn(0, 100)
+    val night = Color(0f, 0f, 0f, darkness / 100f)
+
     if (space.height < 125.dp) {
         Row(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(Night)
+                .background(night)
                 .cornerRadius(24.dp)
                 .padding(10.dp)
                 .clickable(openApp),
@@ -348,7 +350,7 @@ fun WidgetContent(context: Context) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Night)
+            .background(night)
             .cornerRadius(24.dp)
             .padding(if (narrow) 10.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically

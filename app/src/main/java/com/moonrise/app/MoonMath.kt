@@ -66,3 +66,28 @@ fun moonPosition(time: Instant, latitude: Double, longitude: Double): MoonPositi
     // The moon is close enough that it looks almost 1 degree lower from the ground.
     return MoonPosition(deg(alt) - 0.95 * cos(alt), (deg(az) + 360) % 360)
 }
+
+// Moonrise and moonset worked out on the phone, for when there is no internet.
+fun localMoonTimes(date: LocalDate, latitude: Double, longitude: Double): MoonTimes {
+    val zone = ZoneId.systemDefault()
+    val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+    var time = date.atStartOfDay(zone).toInstant()
+    var wasUp = moonPosition(time, latitude, longitude).altitude > -0.83
+    var rise = "--:--"
+    var set = "--:--"
+
+    while (true) {
+        time = time.plusSeconds(60)
+        if (!time.isBefore(end)) break
+
+        val up = moonPosition(time, latitude, longitude).altitude > -0.83
+        if (up != wasUp) {
+            val local = time.atZone(zone)
+            val text = "%02d:%02d".format(java.util.Locale.US, local.hour, local.minute)
+            if (up) rise = text else set = text
+            wasUp = up
+        }
+    }
+
+    return MoonTimes(rise, set, offline = true)
+}

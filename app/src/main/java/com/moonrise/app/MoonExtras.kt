@@ -101,3 +101,11 @@ fun moonBitmap(fraction: Double, size: Int = 180): Bitmap {
     canvas.drawPath(lit, paint)
     return bitmap
 }
+
+// The exact local time of the full moon if it falls on this date, otherwise null.
+fun fullMoonTime(date: LocalDate): java.time.LocalDateTime? {
+    val n = floor((date.toEpochDay() - 10962) / 29.530588861).toInt()
+    return (n - 2..n + 2)
+        .map { fullMoonInstant(it).atZone(ZoneId.systemDefault()).toLocalDateTime() }
+        .firstOrNull { it.toLocalDate() == date }
+}

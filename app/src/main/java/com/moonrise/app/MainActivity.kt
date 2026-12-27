@@ -50,8 +50,8 @@ import java.util.Locale
 import kotlin.math.*
 
 private val Black = Color(0xFF000000)
-private val CardColor = Color(0xFF111111)
-private val MoonColor = Color(0xFFF4EBD4)
+private val CardColor: Color get() = AppTheme.card
+private val MoonColor: Color get() = AppTheme.text
 private val Muted = Color(0xFF858585)
 
 
@@ -82,10 +82,23 @@ fun calculateMoonPhase(date: LocalDate): MoonPhase {
 
 data class MoonTimes(
     val moonrise: String,
-    val moonset: String
+    val moonset: String,
+    val offline: Boolean = false
 )
 
+// Online times first; if that fails, work them out on the phone.
 fun fetchMoonTimes(
+    date: LocalDate,
+    latitude: Double,
+    longitude: Double,
+    timeoutMs: Int = 15000
+): MoonTimes = try {
+    fetchOnlineMoonTimes(date, latitude, longitude, timeoutMs)
+} catch (e: Exception) {
+    localMoonTimes(date, latitude, longitude)
+}
+
+private fun fetchOnlineMoonTimes(
     date: LocalDate,
     latitude: Double,
     longitude: Double,
@@ -156,6 +169,9 @@ fun fetchMoonTimes(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        AppTheme.load(this)
+        updateAlerts(this)
 
         setContent {
             MoonriseRoot()
@@ -326,7 +342,8 @@ fun MoonriseApp() {
             moonriseTime = result.moonrise
             moonsetTime = result.moonset
 
-            timingMessage = "Timings calculated successfully"
+            timingMessage =
+                if (result.offline) "Offline estimate" else "Timings calculated successfully"
 
             context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
                 .edit()
@@ -496,6 +513,7 @@ LaunchedEffect(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
+                            buzz(context)
                             showDatePicker = true
                         }
                 ) {
@@ -659,6 +677,7 @@ LaunchedEffect(
                     listOf(false to "12 HOUR", true to "24 HOUR").forEach { (value, title) ->
                         Button(
                             onClick = {
+                                buzz(context)
                                 use24 = value
                                 context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
                                     .edit()
@@ -714,6 +733,7 @@ LaunchedEffect(
 
                         Button(
                             onClick = {
+                                buzz(context)
                                 permissionLauncher.launch(
                                     arrayOf(
                                         Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -770,6 +790,7 @@ LaunchedEffect(
 
                         Button(
                             onClick = {
+                                buzz(context)
                                 if (cityQuery.isBlank()) {
                                     locationMessage =
                                         "Please enter a city name"
@@ -894,6 +915,7 @@ LaunchedEffect(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        buzz(context)
                         datePickerState.selectedDateMillis?.let {
                             selectedDate = Instant
                                 .ofEpochMilli(it)
@@ -910,6 +932,7 @@ LaunchedEffect(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        buzz(context)
                         showDatePicker = false
                     }
                 ) {

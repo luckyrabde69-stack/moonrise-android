@@ -1,18 +1,30 @@
 package com.moonrise.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,7 +45,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.*
 
-private val Cream = Color(0xFFF4EBD4)
+private val Cream: Color get() = AppTheme.text
 private val Grey = Color(0xFF858585)
 
 private fun nextMoonrise(from: Instant, lat: Double, lon: Double): Instant? =
@@ -70,6 +82,15 @@ fun FindMoonScreen() {
 
     // Direction the back of the phone points: east, north, up.
     var pointing by remember { mutableStateOf<FloatArray?>(null) }
+    // Full phone orientation, used to place the marker on the camera picture.
+    var rotation by remember { mutableStateOf<FloatArray?>(null) }
+    var camera by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf(false) }
+
+    val askCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> camera = granted }
+
     var weak by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
 
@@ -88,6 +109,9 @@ fun FindMoonScreen() {
                 SensorManager.getRotationMatrixFromVector(m, event.values)
                 val old = pointing
                 val new = floatArrayOf(-m[2], -m[5], -m[8])
+                val last = rotation
+                rotation = if (last == null) m
+                else FloatArray(9) { last[it] * 0.85f + m[it] * 0.15f }
                 // Smooth out hand shake.
                 pointing = if (old == null) new
                 else FloatArray(3) { old[it] * 0.85f + new[it] * 0.15f }
@@ -186,29 +210,59 @@ fun FindMoonScreen() {
         val apart = Math.toDegrees(
             acos((sin(a) * sin(b) + cos(a) * cos(b) * cos(Math.toRadians(turn))).coerceIn(-1.0, 1.0))
         )
-        val found = apart < 8
+        // Vibrate once on target; move well away before it can vibrate again.
+        val onTarget = apart < 8 || (locked && apart < 12)
+        LaunchedEffect(onTarget) {
+            if (onTarget && !locked) buzz(context, finder = true)
+            locked = onTarget
+        }
+        val found = onTarget
 
-        Canvas(Modifier.fillMaxWidth().weight(1f)) {
-            val centre = Offset(size.width / 2, size.height / 2)
-            val radius = size.minDimension * 0.42f
-
-            drawCircle(Color(0xFF333333), radius, centre, style = Stroke(2.dp.toPx()))
-            drawCircle(
-                if (found) Cream else Grey,
-                28.dp.toPx(),
-                centre,
-                style = Stroke(2.dp.toPx())
+        val matrix = rotation
+        if (camera && matrix != null) {
+            CameraMarker(
+                matrix,
+                moon.azimuth - declination,
+                moon.altitude,
+                found,
+                Modifier.fillMaxWidth().weight(1f)
             )
+        } else {
+            Canvas(Modifier.fillMaxWidth().weight(1f)) {
+                val centre = Offset(size.width / 2, size.height / 2)
+                val radius = size.minDimension * 0.42f
 
-            // The dot shows where the moon is; the outer ring is 60 degrees or more.
-            var x = (turn * cos(b)).toFloat() / 60f
-            var y = (-lift).toFloat() / 60f
-            val far = hypot(x, y)
-            if (far > 1f) {
-                x /= far
-                y /= far
+                drawCircle(Color(0xFF333333), radius, centre, style = Stroke(2.dp.toPx()))
+                drawCircle(
+                    if (found) Cream else Grey,
+                    28.dp.toPx(),
+                    centre,
+                    style = Stroke(2.dp.toPx())
+                )
+
+                // The dot shows where the moon is; the outer ring is 60 degrees or more.
+                var x = (turn * cos(b)).toFloat() / 60f
+                var y = (-lift).toFloat() / 60f
+                val far = hypot(x, y)
+                if (far > 1f) {
+                    x /= far
+                    y /= far
+                }
+                drawCircle(Cream, 18.dp.toPx(), Offset(centre.x + x * radius, centre.y + y * radius))
             }
-            drawCircle(Cream, 18.dp.toPx(), Offset(centre.x + x * radius, centre.y + y * radius))
+        }
+
+        TextButton(
+            onClick = {
+                buzz(context)
+                if (camera) camera = false
+                else if (context.checkSelfPermission(Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) camera = true
+                else askCamera.launch(Manifest.permission.CAMERA)
+            }
+        ) {
+            Text(if (camera) "USE DIAL VIEW" else "USE CAMERA VIEW", color = Cream, fontSize = 12.sp)
         }
 
         Text(
@@ -234,3 +288,79 @@ fun FindMoonScreen() {
 
 private fun compassName(azimuth: Double): String =
     listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((azimuth + 22.5) / 45).toInt() % 8]
+
+// Camera picture with a ring where the moon should be. The position is approximate.
+@Composable
+private fun CameraMarker(
+    r: FloatArray,
+    magneticAzimuth: Double,
+    altitude: Double,
+    found: Boolean,
+    modifier: Modifier
+) {
+    val context = LocalContext.current
+    val preview = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+
+    DisposableEffect(Unit) {
+        val future = ProcessCameraProvider.getInstance(context)
+        var closed = false
+        var provider: ProcessCameraProvider? = null
+
+        future.addListener({
+            if (!closed) {
+                try {
+                    val ready = future.get()
+                    val picture = Preview.Builder().build()
+                    picture.setSurfaceProvider(preview.surfaceProvider)
+                    ready.unbindAll()
+                    ready.bindToLifecycle(
+                        context as ComponentActivity,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        picture
+                    )
+                    provider = ready
+                } catch (e: Exception) {
+                    // No usable camera: the screen stays black and the dial still works.
+                }
+            }
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            closed = true
+            provider?.unbindAll()
+        }
+    }
+
+    Box(modifier.clipToBounds()) {
+        AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+
+        Canvas(Modifier.fillMaxSize()) {
+            val az = Math.toRadians(magneticAzimuth)
+            val alt = Math.toRadians(altitude)
+            val east = (cos(alt) * sin(az)).toFloat()
+            val north = (cos(alt) * cos(az)).toFloat()
+            val up = sin(alt).toFloat()
+
+            // Turn the moon's direction into the phone's own axes.
+            val x = r[0] * east + r[3] * north + r[6] * up
+            val y = r[1] * east + r[4] * north + r[7] * up
+            val depth = -(r[2] * east + r[5] * north + r[8] * up)
+
+            if (depth > 0.2f) {
+                // About 68 degrees of view along the long side of a phone camera.
+                val focal = max(size.height, size.width * 4f / 3f) / 2f /
+                    tan(Math.toRadians(34.0)).toFloat()
+                drawCircle(
+                    if (found) Cream else Color.White,
+                    32.dp.toPx(),
+                    Offset(size.width / 2 + focal * x / depth, size.height / 2 - focal * y / depth),
+                    style = Stroke(3.dp.toPx())
+                )
+            }
+        }
+    }
+}
