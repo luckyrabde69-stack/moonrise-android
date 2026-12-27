@@ -22,6 +22,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -576,6 +577,46 @@ LaunchedEffect(
                     fontSize = 14.sp
                 )
 
+                Spacer(Modifier.height(16.dp))
+
+                val fullMoon = remember(selectedDate) { nextFullMoon(selectedDate) }
+                val daysLeft = fullMoon.toEpochDay() - selectedDate.toEpochDay()
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = CardColor,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                "NEXT FULL MOON",
+                                color = Muted,
+                                fontSize = 10.sp,
+                                letterSpacing = 2.sp
+                            )
+
+                            Spacer(Modifier.height(6.dp))
+
+                            Text(shortDate(fullMoon), color = MoonColor, fontSize = 18.sp)
+                        }
+
+                        Text(
+                            when (daysLeft) {
+                                0L -> "On this day"
+                                1L -> "1 day"
+                                else -> "$daysLeft days"
+                            },
+                            color = MoonColor,
+                            fontSize = 18.sp
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(32.dp))
 
                 Text(
@@ -595,14 +636,22 @@ LaunchedEffect(
                     TimingCard(
                         title = "MOONRISE",
                         time = moonriseTime,
-                        status = if (loadingTimings) "Calculating..." else timingMessage,
+                        status = when {
+                            loadingTimings -> "Calculating..."
+                            timingMessage.startsWith("Timings calculated") -> "Local time"
+                            else -> timingMessage
+                        },
                         modifier = Modifier.weight(1f)
                     )
 
                     TimingCard(
                         title = "MOONSET",
                         time = moonsetTime,
-                        status = if (loadingTimings) "Calculating..." else timingMessage,
+                        status = when {
+                            loadingTimings -> "Calculating..."
+                            timingMessage.startsWith("Timings calculated") -> "Local time"
+                            else -> timingMessage
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -867,7 +916,38 @@ fun MoonDrawing(
             center = center
         )
 
+        // Dark side of the moon.
         drawCircle(
+            color = Color(0xFF121212),
+            radius = radius,
+            center = center
+        )
+
+        // Lit part: the outer edge on the sunlit side, closed by an elliptical shadow line.
+        // Waxing is lit on the right, waning on the left (as seen from India).
+        val side = if (phase < 0.5) 1f else -1f
+        val curve = cos(2.0 * Math.PI * phase).toFloat()
+        val bulge = if (side * curve >= 0f) 1f else -1f
+        val halfWidth = radius * abs(curve)
+
+        val lit = Path().apply {
+            arcTo(
+                Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
+                -90f,
+                180f * side,
+                true
+            )
+            arcTo(
+                Rect(center.x - halfWidth, center.y - radius, center.x + halfWidth, center.y + radius),
+                90f,
+                -180f * bulge,
+                false
+            )
+            close()
+        }
+
+        drawPath(
+            path = lit,
             brush = Brush.radialGradient(
                 colors = listOf(
                     Color(0xFFFFFBEF),
@@ -876,27 +956,10 @@ fun MoonDrawing(
                     Color(0xFF55534E)
                 ),
                 center = Offset(
-                    center.x - radius * 0.35f,
+                    center.x + side * radius * 0.35f,
                     center.y - radius * 0.35f
                 ),
                 radius = radius * 1.5f
-            ),
-            radius = radius,
-            center = center
-        )
-
-        val shadowOffset = if (phase <= 0.5) {
-            -2f * radius * illumination.toFloat()
-        } else {
-            2f * radius * (1f - illumination.toFloat())
-        }
-
-        drawCircle(
-            color = Black,
-            radius = radius,
-            center = Offset(
-                center.x + shadowOffset,
-                center.y
             )
         )
 

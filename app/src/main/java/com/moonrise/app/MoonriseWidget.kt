@@ -8,6 +8,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.background
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceComposable
 import androidx.glance.action.ActionParameters
@@ -48,7 +54,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 
 private val Gold = Color(0xFFF4EBD4)
-private val Muted = Color(0xFF858585)
+private val Muted = Color(0xFFC4C4C4)
+private val Night = Color(0x26000000) // black at 15% (85% see-through)
+private val CardColor = Color(0x1A000000) // slightly darker patch behind the times
 
 // Changing this value tells Glance to redraw the widget.
 private val RefreshTick = longPreferencesKey("refresh_tick")
@@ -99,20 +107,6 @@ class MoonriseWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         WorkManager.getInstance(context).cancelUniqueWork(DAILY_WORK)
-    }
-}
-
-private fun moonEmoji(phase: String): String {
-    return when (phase) {
-        "New Moon" -> "🌑"
-        "Waxing Crescent" -> "🌒"
-        "First Quarter" -> "🌓"
-        "Waxing Gibbous" -> "🌔"
-        "Full Moon" -> "🌕"
-        "Waning Gibbous" -> "🌖"
-        "Last Quarter" -> "🌗"
-        "Waning Crescent" -> "🌘"
-        else -> "🌙"
     }
 }
 
@@ -277,7 +271,9 @@ fun WidgetContent(context: Context) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .padding(12.dp),
+            .background(Night)
+            .cornerRadius(24.dp)
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
@@ -344,9 +340,10 @@ fun WidgetContent(context: Context) {
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = moonEmoji(phase),
-                style = TextStyle(fontSize = 36.sp)
+            Image(
+                provider = ImageProvider(moonBitmap(calculateMoonPhase(shownDate).fraction)),
+                contentDescription = phase,
+                modifier = GlanceModifier.size(56.dp)
             )
 
             Column(
@@ -386,7 +383,11 @@ fun WidgetContent(context: Context) {
             modifier = GlanceModifier.fillMaxWidth()
         ) {
             Column(
-                modifier = GlanceModifier.defaultWeight()
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .background(CardColor)
+                    .cornerRadius(12.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = "MOONRISE",
@@ -405,8 +406,14 @@ fun WidgetContent(context: Context) {
                 )
             }
 
+            Spacer(GlanceModifier.width(8.dp))
+
             Column(
-                modifier = GlanceModifier.defaultWeight()
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .background(CardColor)
+                    .cornerRadius(12.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
                     text = "MOONSET",

@@ -1,11 +1,18 @@
 package com.moonrise.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
@@ -51,3 +58,30 @@ fun updatedText(millis: Long): String =
     else "Updated " + Instant.ofEpochMilli(millis)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH))
+
+// The same moon shape the app draws, as a picture the widget can show.
+fun moonBitmap(fraction: Double, size: Int = 180): Bitmap {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val c = size / 2f
+    val r = size * 0.47f
+
+    paint.color = 0xFF26262A.toInt()
+    canvas.drawCircle(c, c, r, paint)
+
+    val side = if (fraction < 0.5) 1f else -1f
+    val curve = cos(2.0 * PI * fraction).toFloat()
+    val bulge = if (side * curve >= 0f) 1f else -1f
+    val half = r * abs(curve)
+
+    val lit = Path().apply {
+        arcTo(RectF(c - r, c - r, c + r, c + r), -90f, 180f * side, true)
+        arcTo(RectF(c - half, c - r, c + half, c + r), 90f, -180f * bulge, false)
+        close()
+    }
+
+    paint.color = 0xFFF4EBD4.toInt()
+    canvas.drawPath(lit, paint)
+    return bitmap
+}
