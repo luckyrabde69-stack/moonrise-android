@@ -29,6 +29,11 @@ fun isSupermoon(date: LocalDate): Boolean {
     return moonDistanceKm(peak.atZone(ZoneId.systemDefault()).toInstant()) < 361500.0
 }
 
+fun nextSupermoon(from: LocalDate): LocalDate? =
+    generateSequence(nextFullMoon(from)) { nextFullMoon(it.plusDays(1)) }
+        .take(20)
+        .firstOrNull { isSupermoon(it) }
+
 data class Eclipse(val peak: Instant, val total: Boolean)
 
 // Partial and total lunar eclipses, from NASA's table (Fred Espenak, GSFC), 2028 to mid 2030.

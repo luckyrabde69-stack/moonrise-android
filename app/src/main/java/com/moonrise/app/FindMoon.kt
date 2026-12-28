@@ -30,6 +30,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -396,10 +398,17 @@ private fun CameraMarker(
                     topLeft = Offset(spot.x - half, spot.y - half),
                     size = Size(half * 2, half * 2),
                     cornerRadius = CornerRadius(14.dp.toPx()),
-                    style = Stroke(3.dp.toPx())
+                    style = Stroke(
+                        width = 3.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(2.dp.toPx(), 9.dp.toPx())
+                        )
+                    )
                 )
-                drawCircle(colour, 28.dp.toPx(), spot, style = Stroke(1.5.dp.toPx()))
-                drawCircle(colour, 10.dp.toPx(), spot, style = Stroke(1.5.dp.toPx()))
+                val faded = colour.copy(alpha = 0.45f)
+                drawCircle(faded, 28.dp.toPx(), spot, style = Stroke(1.5.dp.toPx()))
+                drawCircle(faded, 10.dp.toPx(), spot, style = Stroke(1.5.dp.toPx()))
             }
         }
     }

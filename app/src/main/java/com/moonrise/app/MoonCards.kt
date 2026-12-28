@@ -8,6 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,22 +42,46 @@ private fun InfoCard(title: String, value: String, note: String) {
 private fun clock(time: LocalTime, use24: Boolean) =
     showTime("%02d:%02d".format(Locale.US, time.hour, time.minute), use24)
 
-// Golden moon, supermoon and eclipse cards. Each shows only when there is something to say.
+// Supermoon, golden moon and eclipse cards, folded away until tapped.
 @Composable
 fun SkyCards(
     date: LocalDate,
     latitude: Double?,
     longitude: Double?,
     moonrise: String,
-    use24: Boolean,
-    fullMoon: LocalDate
+    use24: Boolean
 ) {
-    if (remember(fullMoon) { isSupermoon(fullMoon) }) {
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(false) }
+
+    Spacer(Modifier.height(12.dp))
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable {
+            buzz(context)
+            open = !open
+        },
+        color = AppTheme.card,
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Next supermoon and more",
+                color = AppTheme.text,
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(if (open) "⌄" else "›", color = AppTheme.text, fontSize = 22.sp)
+        }
+    }
+
+    if (!open) return
+
+    val supermoon = remember(date) { nextSupermoon(date) }
+    if (supermoon != null) {
         InfoCard(
-            tr("SUPERMOON", "सुपरमून"),
-            shortDate(fullMoon),
-            tr("The full moon is closer than usual and looks a little bigger.",
-                "पूर्णिमा का चाँद पास होगा और थोड़ा बड़ा दिखेगा।")
+            "NEXT SUPERMOON",
+            "${shortDate(supermoon)} ${supermoon.year}",
+            "A full moon closer than usual, so it looks a little bigger."
         )
     }
 

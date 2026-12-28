@@ -705,7 +705,7 @@ LaunchedEffect(
                     }
                 }
 
-                SkyCards(selectedDate, latitude, longitude, moonriseTime, use24, fullMoon)
+                SkyCards(selectedDate, latitude, longitude, moonriseTime, use24)
 
                 Spacer(Modifier.height(14.dp))
 

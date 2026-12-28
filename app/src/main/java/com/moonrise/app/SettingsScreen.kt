@@ -132,6 +132,10 @@ fun SettingsScreen() {
             }
         }
 
+        Section("HELP") {
+            UserGuide()
+        }
+
         Spacer(Modifier.height(110.dp))
     }
 }
