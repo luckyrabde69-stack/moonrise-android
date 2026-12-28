@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.work.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -144,12 +146,30 @@ class AlertSendWorker(context: Context, params: WorkerParameters) :
             PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Use the same moonrise time as the app; this falls back to the estimate offline.
+        var text = alert.text
+        val lat = prefs(context).getString("latitude", null)?.toDoubleOrNull()
+        val lon = prefs(context).getString("longitude", null)?.toDoubleOrNull()
+        if (lat != null && lon != null) {
+            val rise = withContext(Dispatchers.IO) {
+                fetchMoonTimes(today, lat, lon, 5000).moonrise
+            }
+            if (rise != "--:--") {
+                val shown = showTime(rise, uses24Hour(context))
+                text = if (alert.title == "Full moon today") {
+                    text.replace(Regex("Moonrise at .*"), "Moonrise at $shown.")
+                } else {
+                    "The moon rises at $shown."
+                }
+            }
+        }
+
         manager.notify(
             1,
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle(alert.title)
-                .setContentText(alert.text)
+                .setContentText(text)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()

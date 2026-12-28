@@ -501,14 +501,6 @@ LaunchedEffect(
                     letterSpacing = 5.sp
                 )
 
-                Spacer(Modifier.height(6.dp))
-
-                Text(
-                    "YOUR WINDOW TO THE MOON",
-                    color = Muted,
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp
-                )
 
                 Spacer(Modifier.height(34.dp))
 
@@ -851,14 +843,6 @@ LaunchedEffect(
                     }
                 }
 
-                Spacer(Modifier.height(35.dp))
-
-                Text(
-                    "SEE THE MOON DIFFERENTLY.",
-                    color = Muted,
-                    fontSize = 10.sp,
-                    letterSpacing = 2.sp
-                )
 
                 Spacer(Modifier.height(110.dp))
             }

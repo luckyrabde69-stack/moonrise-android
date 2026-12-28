@@ -17,6 +17,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +29,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,10 @@ import kotlin.math.*
 
 private val Cream: Color get() = AppTheme.text
 private val Grey = Color(0xFF858585)
+
+// Compass error in degrees, set by tapping the real moon. Kept only while the app runs,
+// because the error changes with the phone's surroundings.
+private var compassError by mutableStateOf(0.0)
 
 private fun nextMoonrise(from: Instant, lat: Double, lon: Double): Instant? =
     (1..48 * 60).asSequence()
@@ -198,7 +204,7 @@ fun FindMoonScreen() {
             ).declination
         }
         val length = sqrt(view[0] * view[0] + view[1] * view[1] + view[2] * view[2])
-        val heading = (Math.toDegrees(atan2(view[0], view[1]).toDouble()) + declination + 360) % 360
+        val heading = (Math.toDegrees(atan2(view[0], view[1]).toDouble()) + declination - compassError + 720) % 360
         val tilt = Math.toDegrees(asin((view[2] / length).toDouble()))
 
         val turn = ((moon.azimuth - heading + 540) % 360) - 180
@@ -278,6 +284,7 @@ fun FindMoonScreen() {
         Spacer(Modifier.height(10.dp))
         Text(
             if (weak) "Compass is unsure: move the phone in a figure 8."
+            else if (camera) "Ring off? Tap the real moon to correct it."
             else "Point the back of your phone at the sky.",
             color = Grey,
             fontSize = 12.sp,
@@ -335,11 +342,33 @@ private fun CameraMarker(
         }
     }
 
+    val latestRotation by rememberUpdatedState(r)
+    val latestAzimuth by rememberUpdatedState(magneticAzimuth)
+
     Box(modifier.clipToBounds()) {
         AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
 
-        Canvas(Modifier.fillMaxSize()) {
-            val az = Math.toRadians(magneticAzimuth)
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures { tap ->
+                    val m = latestRotation
+                    val focal = focalLength(size.width.toFloat(), size.height.toFloat())
+                    // The direction of the tapped point, first in the phone's axes.
+                    val x = (tap.x - size.width / 2f) / focal
+                    val y = (size.height / 2f - tap.y) / focal
+                    val east = m[0] * x + m[1] * y - m[2]
+                    val north = m[3] * x + m[4] * y - m[5]
+                    val seen = Math.toDegrees(atan2(east, north).toDouble())
+                    val error = ((seen - latestAzimuth + 540) % 360) - 180
+                    // A very large difference means the tap was not on the moon.
+                    if (abs(error) < 45) {
+                        compassError = error
+                        buzz(context)
+                    }
+                }
+            }
+        ) {
+            val az = Math.toRadians(magneticAzimuth + compassError)
             val alt = Math.toRadians(altitude)
             val east = (cos(alt) * sin(az)).toFloat()
             val north = (cos(alt) * cos(az)).toFloat()
@@ -351,9 +380,7 @@ private fun CameraMarker(
             val depth = -(r[2] * east + r[5] * north + r[8] * up)
 
             if (depth > 0.2f) {
-                // About 68 degrees of view along the long side of a phone camera.
-                val focal = max(size.height, size.width * 4f / 3f) / 2f /
-                    tan(Math.toRadians(34.0)).toFloat()
+                val focal = focalLength(size.width, size.height)
                 drawCircle(
                     if (found) Cream else Color.White,
                     32.dp.toPx(),
@@ -364,3 +391,7 @@ private fun CameraMarker(
         }
     }
 }
+
+// About 68 degrees of view along the long side of a phone camera.
+private fun focalLength(width: Float, height: Float): Float =
+    max(height, width * 4f / 3f) / 2f / tan(Math.toRadians(34.0)).toFloat()
