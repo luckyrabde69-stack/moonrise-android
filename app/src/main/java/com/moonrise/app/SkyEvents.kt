@@ -137,6 +137,5 @@ fun tithiText(date: LocalDate, latitude: Double?, longitude: Double?): String {
         "प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी", "सप्तमी",
         "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी"
     )
-    val paksha = if (n < 15) tr("Shukla", "शुक्ल") else tr("Krishna", "कृष्ण")
-    return "$paksha ${tr(english[n % 15], hindi[n % 15])}"
+    return tr(english[n % 15], hindi[n % 15])
 }

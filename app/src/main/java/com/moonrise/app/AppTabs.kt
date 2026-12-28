@@ -40,16 +40,22 @@ fun MoonriseRoot() {
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x80000000), Color(0x40000000), Color.Transparent)
+                    )
+                )
                 .statusBarsPadding()
-                .height(16.dp)
+                .height(28.dp)
         )
         Box(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000), Color.Black))
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0x40000000), Color(0x80000000))
+                    )
                 )
                 .navigationBarsPadding()
                 .height(88.dp)

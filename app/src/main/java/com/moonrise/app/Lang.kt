@@ -1,26 +1,15 @@
 package com.moonrise.app
 
 import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-// The app's language. Screens redraw by themselves when it changes.
+// The app is English only; the Hindi option was removed.
 object Lang {
-    var hindi by mutableStateOf(false)
+    val hindi = false
 
-    fun load(context: Context) {
-        hindi = context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
-            .getBoolean("lang_hindi", false)
-    }
-
-    fun save(context: Context) {
-        context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
-            .edit().putBoolean("lang_hindi", hindi).apply()
-    }
+    fun load(context: Context) = Unit
 }
 
 fun tr(english: String, hindi: String): String = if (Lang.hindi) hindi else english

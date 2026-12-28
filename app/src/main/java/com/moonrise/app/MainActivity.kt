@@ -594,49 +594,7 @@ LaunchedEffect(
                 }
                 Text(tr("Tithi: ", "तिथि: ") + tithi, color = MoonColor, fontSize = 14.sp)
 
-                Spacer(Modifier.height(16.dp))
-
-                val fullMoon = remember(selectedDate) { nextFullMoon(selectedDate) }
-                val daysLeft = fullMoon.toEpochDay() - selectedDate.toEpochDay()
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = CardColor,
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(
-                                tr("NEXT FULL MOON", "अगली पूर्णिमा"),
-                                color = Muted,
-                                fontSize = 10.sp,
-                                letterSpacing = spacing(2)
-                            )
-
-                            Spacer(Modifier.height(6.dp))
-
-                            Text(shortDate(fullMoon), color = MoonColor, fontSize = 18.sp)
-                        }
-
-                        Text(
-                            when (daysLeft) {
-                                0L -> tr("On this day", "आज के दिन")
-                                1L -> tr("1 day", "1 दिन")
-                                else -> "$daysLeft " + tr("days", "दिन")
-                            },
-                            color = MoonColor,
-                            fontSize = 18.sp
-                        )
-                    }
-                }
-
-                SkyCards(selectedDate, latitude, longitude, moonriseTime, use24, fullMoon)
-
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(24.dp))
 
                 Text(
                     tr("LUNAR TIMINGS", "चाँद का समय"),
@@ -706,6 +664,48 @@ LaunchedEffect(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(16.dp))
+
+                val fullMoon = remember(selectedDate) { nextFullMoon(selectedDate) }
+                val daysLeft = fullMoon.toEpochDay() - selectedDate.toEpochDay()
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = CardColor,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                tr("NEXT FULL MOON", "अगली पूर्णिमा"),
+                                color = Muted,
+                                fontSize = 10.sp,
+                                letterSpacing = spacing(2)
+                            )
+
+                            Spacer(Modifier.height(6.dp))
+
+                            Text(shortDate(fullMoon), color = MoonColor, fontSize = 18.sp)
+                        }
+
+                        Text(
+                            when (daysLeft) {
+                                0L -> tr("On this day", "आज के दिन")
+                                1L -> tr("1 day", "1 दिन")
+                                else -> "$daysLeft " + tr("days", "दिन")
+                            },
+                            color = MoonColor,
+                            fontSize = 18.sp
+                        )
+                    }
+                }
+
+                SkyCards(selectedDate, latitude, longitude, moonriseTime, use24, fullMoon)
 
                 Spacer(Modifier.height(14.dp))
 

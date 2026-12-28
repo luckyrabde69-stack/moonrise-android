@@ -26,7 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -286,7 +288,10 @@ fun FindMoonScreen() {
         Spacer(Modifier.height(10.dp))
         Text(
             if (weak) tr("Compass is unsure: move the phone in a figure 8.", "कम्पास पक्का नहीं: फ़ोन को 8 के आकार में घुमाएँ।")
-            else if (camera) tr("Ring off? Tap the real moon to correct it.", "गोला हटा हुआ है? असली चाँद पर टैप करें।")
+            else if (camera) tr(
+                "Camera view is approximate. If the square is off, tap the real moon.",
+                "कैमरा सिर्फ़ अनुमान दिखाता है। चौकोर हटा हो तो असली चाँद पर टैप करें।"
+            )
             else tr("Point the back of your phone at the sky.", "फ़ोन का पिछला हिस्सा आसमान की ओर करें।"),
             color = Grey,
             fontSize = 12.sp,
@@ -380,12 +385,21 @@ private fun CameraMarker(
 
             if (depth > 0.2f) {
                 val focal = focalLength(size.width, size.height)
-                drawCircle(
-                    if (found) Cream else Color.White,
-                    32.dp.toPx(),
-                    Offset(size.width / 2 + focal * x / depth, size.height / 2 - focal * y / depth),
+                val spot = Offset(
+                    size.width / 2 + focal * x / depth,
+                    size.height / 2 - focal * y / depth
+                )
+                val colour = if (found) Cream else Color.White
+                val half = 70.dp.toPx()
+                drawRoundRect(
+                    colour,
+                    topLeft = Offset(spot.x - half, spot.y - half),
+                    size = Size(half * 2, half * 2),
+                    cornerRadius = CornerRadius(14.dp.toPx()),
                     style = Stroke(3.dp.toPx())
                 )
+                drawCircle(colour, 28.dp.toPx(), spot, style = Stroke(1.5.dp.toPx()))
+                drawCircle(colour, 10.dp.toPx(), spot, style = Stroke(1.5.dp.toPx()))
             }
         }
     }

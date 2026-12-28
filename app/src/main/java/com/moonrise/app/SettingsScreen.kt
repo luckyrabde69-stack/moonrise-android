@@ -55,19 +55,11 @@ fun SettingsScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
             .padding(20.dp)
     ) {
         Text(tr("SETTINGS", "सेटिंग"), color = AppTheme.text, fontSize = 22.sp, letterSpacing = spacing(4))
-
-        Section("LANGUAGE · भाषा") {
-            Choices(listOf("ENGLISH", "हिन्दी"), if (Lang.hindi) 1 else 0) {
-                Lang.hindi = it == 1
-                Lang.save(context)
-                scope.launch { redrawAllWidgets(context) }
-            }
-        }
 
         Section(tr("ALERTS", "सूचनाएँ")) {
             Toggle(tr("Full moon day", "पूर्णिमा का दिन"), fullAlert) {
@@ -127,7 +119,7 @@ fun SettingsScreen() {
 
         Section(tr("THEME", "थीम")) {
             Text(tr("Background", "पृष्ठभूमि"), color = AppTheme.text, fontSize = 14.sp)
-            Choices(listOf(tr("DARK", "गहरा"), tr("PITCH BLACK", "पूरा काला")), if (AppTheme.pitchBlack) 1 else 0) {
+            Choices(listOf(tr("NATURAL", "सामान्य"), tr("DARK", "गहरा")), if (AppTheme.pitchBlack) 1 else 0) {
                 AppTheme.pitchBlack = it == 1
                 AppTheme.save(context)
             }
