@@ -152,19 +152,19 @@ fun FindMoonScreen() {
         modifier = Modifier.fillMaxSize().statusBarsPadding().padding(24.dp).navigationBarsPadding().padding(bottom = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("FIND MOON", color = Cream, fontSize = 22.sp, letterSpacing = 4.sp)
+        Text(tr("FIND MOON", "चाँद खोजें"), color = Cream, fontSize = 22.sp, letterSpacing = spacing(4))
         Spacer(Modifier.height(16.dp))
 
         if (lat == null || lon == null) {
-            Text("Choose a location on the Moon tab first.", color = Grey, textAlign = TextAlign.Center)
+            Text(tr("Choose a location on the Moon tab first.", "पहले चाँद टैब पर स्थान चुनें।"), color = Grey, textAlign = TextAlign.Center)
             return@Column
         }
 
         val moon = remember(now) { moonPosition(now, lat, lon) }
 
         Text(
-            "Moon now: ${compassName(moon.azimuth)} ${moon.azimuth.roundToInt()}°, " +
-                "height ${moon.altitude.roundToInt()}°",
+            tr("Moon now: ", "चाँद अभी: ") + "${compassName(moon.azimuth)} ${moon.azimuth.roundToInt()}°, " +
+                tr("height ", "ऊँचाई ") + "${moon.altitude.roundToInt()}°",
             color = Grey,
             fontSize = 14.sp
         )
@@ -181,7 +181,8 @@ fun FindMoonScreen() {
                 ?.format(DateTimeFormatter.ofPattern(if (uses24Hour(context)) "HH:mm" else "h:mm a", Locale.ENGLISH))
             Spacer(Modifier.height(8.dp))
             Text(
-                "Below the horizon." + (riseText?.let { " Rises at $it." } ?: ""),
+                tr("Below the horizon.", "क्षितिज के नीचे।") +
+                    (riseText?.let { tr(" Rises at $it.", " उदय $it") } ?: ""),
                 color = Cream,
                 fontSize = 16.sp
             )
@@ -191,7 +192,8 @@ fun FindMoonScreen() {
         if (sensor == null || view == null) {
             Spacer(Modifier.height(24.dp))
             Text(
-                if (sensor == null) "This phone has no sensor for this." else "Reading compass…",
+                if (sensor == null) tr("This phone has no sensor for this.", "इस फ़ोन में ज़रूरी सेंसर नहीं है।")
+                else tr("Reading compass…", "कम्पास पढ़ रहे हैं…"),
                 color = Grey
             )
             return@Column
@@ -268,14 +270,14 @@ fun FindMoonScreen() {
                 else askCamera.launch(Manifest.permission.CAMERA)
             }
         ) {
-            Text(if (camera) "USE DIAL VIEW" else "USE CAMERA VIEW", color = Cream, fontSize = 12.sp)
+            Text(if (camera) tr("USE DIAL VIEW", "डायल देखें") else tr("USE CAMERA VIEW", "कैमरा देखें"), color = Cream, fontSize = 12.sp)
         }
 
         Text(
-            if (found) "You're pointing at the moon"
+            if (found) tr("You're pointing at the moon", "आप चाँद की ओर हैं")
             else listOfNotNull(
-                if (abs(turn) > 5) "Turn ${if (turn > 0) "right" else "left"} ${abs(turn).roundToInt()}°" else null,
-                if (abs(lift) > 5) "Tilt ${if (lift > 0) "up" else "down"} ${abs(lift).roundToInt()}°" else null
+                if (abs(turn) > 5) (if (turn > 0) tr("Turn right ", "दाएँ घूमें ") else tr("Turn left ", "बाएँ घूमें ")) + "${abs(turn).roundToInt()}°" else null,
+                if (abs(lift) > 5) (if (lift > 0) tr("Tilt up ", "ऊपर झुकाएँ ") else tr("Tilt down ", "नीचे झुकाएँ ")) + "${abs(lift).roundToInt()}°" else null
             ).joinToString("  ·  "),
             color = Cream,
             fontSize = 18.sp,
@@ -283,18 +285,15 @@ fun FindMoonScreen() {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            if (weak) "Compass is unsure: move the phone in a figure 8."
-            else if (camera) "Ring off? Tap the real moon to correct it."
-            else "Point the back of your phone at the sky.",
+            if (weak) tr("Compass is unsure: move the phone in a figure 8.", "कम्पास पक्का नहीं: फ़ोन को 8 के आकार में घुमाएँ।")
+            else if (camera) tr("Ring off? Tap the real moon to correct it.", "गोला हटा हुआ है? असली चाँद पर टैप करें।")
+            else tr("Point the back of your phone at the sky.", "फ़ोन का पिछला हिस्सा आसमान की ओर करें।"),
             color = Grey,
             fontSize = 12.sp,
             textAlign = TextAlign.Center
         )
     }
 }
-
-private fun compassName(azimuth: Double): String =
-    listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((azimuth + 22.5) / 45).toInt() % 8]
 
 // Camera picture with a ring where the moon should be. The position is approximate.
 @Composable

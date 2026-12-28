@@ -56,7 +56,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 
-private val Gold = Color(0xFFF4EBD4)
 private val Muted = Color(0xFFC4C4C4)
 private val CardColor = Color(0x1A000000) // slightly darker patch behind the times
 
@@ -65,6 +64,7 @@ private val RefreshTick = longPreferencesKey("refresh_tick")
 private const val DAILY_WORK = "moonrise_daily_refresh"
 
 private suspend fun redraw(context: Context, id: GlanceId) {
+    Lang.load(context)
     updateAppWidgetState(context, id) { it[RefreshTick] = System.nanoTime() }
     MoonriseWidget().update(context, id)
 }
@@ -84,6 +84,7 @@ class MoonriseWidget : GlanceAppWidget() {
         context: Context,
         id: GlanceId
     ) {
+        Lang.load(context)
         provideContent {
             // A new tick rebuilds the content, so it reads the saved data again.
             key(currentState(RefreshTick)) {
@@ -202,6 +203,15 @@ class DailyRefreshWorker(
 
         // Jump back to today only once per day, so browsing other dates still works.
         if (prefs.getString("auto_refreshed_on", null) == today.toString()) {
+            // The rest of the day, keep today's illumination current. No internet needed.
+            if (savedDate(context) == today) {
+                val phase = calculateMoonPhase(today)
+                prefs.edit()
+                    .putString("moon_phase", phase.name)
+                    .putString("illumination", (phase.illumination * 100).roundToInt().toString())
+                    .apply()
+                redrawAllWidgets(context)
+            }
             return Result.success()
         }
 
@@ -264,6 +274,9 @@ fun WidgetContent(context: Context) {
     val phase = prefs.getString("moon_phase", "New Moon") ?: "New Moon"
     val illumination = prefs.getString("illumination", "--") ?: "--"
     val use24 = uses24Hour(context)
+    // The text colour chosen in Settings.
+    val gold = AppTheme.textChoices
+        .getOrElse(prefs.getInt("theme_text", 0)) { AppTheme.textChoices[0] }.second
     val rise = showTime(prefs.getString("moonrise", "--:--") ?: "--:--", use24)
     val set = showTime(prefs.getString("moonset", "--:--") ?: "--:--", use24)
 
@@ -285,9 +298,9 @@ fun WidgetContent(context: Context) {
     val fullMoon = nextFullMoon(shownDate)
     val daysLeft = ChronoUnit.DAYS.between(shownDate, fullMoon)
     val fullMoonText = when (daysLeft) {
-        0L -> "Full Moon on this day"
-        1L -> "Next Full Moon in 1 day"
-        else -> "Next Full Moon in $daysLeft days"
+        0L -> tr("Full Moon on this day", "आज पूर्णिमा")
+        1L -> tr("Next Full Moon in 1 day", "पूर्णिमा 1 दिन में")
+        else -> tr("Next Full Moon in $daysLeft days", "पूर्णिमा $daysLeft दिन में")
     }
     val updated = updatedText(prefs.getLong("updated_at", 0L), use24)
 
@@ -320,9 +333,9 @@ fun WidgetContent(context: Context) {
             )
             Column(modifier = GlanceModifier.padding(start = 8.dp)) {
                 Text(
-                    text = phase,
+                    text = phaseName(phase),
                     maxLines = 1,
-                    style = TextStyle(color = ColorProvider(Gold), fontSize = if (narrow) 11.sp else 14.sp)
+                    style = TextStyle(color = ColorProvider(gold), fontSize = if (narrow) 11.sp else 14.sp)
                 )
                 if (narrow) {
                     Text(
@@ -366,7 +379,7 @@ fun WidgetContent(context: Context) {
                     Text(
                         text = "MOONRISE",
                         style = TextStyle(
-                            color = ColorProvider(Gold),
+                            color = ColorProvider(gold),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -378,12 +391,12 @@ fun WidgetContent(context: Context) {
                 )
 
                 Text(
-                    text = "Today",
+                    text = tr("Today", "आज"),
                     modifier = GlanceModifier
                         .padding(end = 14.dp)
                         .clickable(actionRunCallback<TodayAction>()),
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = 13.sp
                     )
                 )
@@ -394,7 +407,7 @@ fun WidgetContent(context: Context) {
                         actionRunCallback<RefreshMoonAction>()
                     ),
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = 25.sp
                     )
                 )
@@ -406,7 +419,7 @@ fun WidgetContent(context: Context) {
         if (showLocation) {
             // LOCATION SHORTCUT
             Text(
-                text = "⌖  $location",
+                text = "⌖  ${placeName(location)}",
                 modifier = GlanceModifier.clickable(
                     actionStartActivity(
                         Intent(context, MainActivity::class.java)
@@ -435,16 +448,16 @@ fun WidgetContent(context: Context) {
                 modifier = GlanceModifier.padding(start = if (narrow) 6.dp else 12.dp)
             ) {
                 Text(
-                    text = phase,
+                    text = phaseName(phase),
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = if (narrow) 13.sp else 17.sp,
                         fontWeight = FontWeight.Medium
                     )
                 )
 
                 Text(
-                    text = "$illumination% illuminated",
+                    text = "$illumination% " + tr("illuminated", "प्रकाशित"),
                     style = TextStyle(
                         color = ColorProvider(Muted),
                         fontSize = 11.sp
@@ -452,9 +465,9 @@ fun WidgetContent(context: Context) {
                 )
 
                 Text(
-                    text = if (narrow) "Full: ${shortDate(fullMoon)}" else fullMoonText,
+                    text = if (narrow) tr("Full: ", "पूर्णिमा: ") + shortDate(fullMoon) else fullMoonText,
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = 11.sp
                     )
                 )
@@ -475,7 +488,7 @@ fun WidgetContent(context: Context) {
                     .padding(horizontal = if (narrow) 6.dp else 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "MOONRISE",
+                    text = tr("MOONRISE", "चंद्रोदय"),
                     style = TextStyle(
                         color = ColorProvider(Muted),
                         fontSize = 9.sp
@@ -485,7 +498,7 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = rise,
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = if (narrow) 13.sp else 19.sp
                     )
                 )
@@ -501,7 +514,7 @@ fun WidgetContent(context: Context) {
                     .padding(horizontal = if (narrow) 6.dp else 12.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "MOONSET",
+                    text = tr("MOONSET", "चंद्रास्त"),
                     style = TextStyle(
                         color = ColorProvider(Muted),
                         fontSize = 9.sp
@@ -511,7 +524,7 @@ fun WidgetContent(context: Context) {
                 Text(
                     text = set,
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = if (narrow) 13.sp else 19.sp
                     )
                 )
@@ -532,7 +545,7 @@ fun WidgetContent(context: Context) {
                         actionRunCallback<PreviousDateAction>()
                     ),
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = 27.sp
                     )
                 )
@@ -559,7 +572,7 @@ fun WidgetContent(context: Context) {
                         actionRunCallback<NextDateAction>()
                     ),
                     style = TextStyle(
-                        color = ColorProvider(Gold),
+                        color = ColorProvider(gold),
                         fontSize = 27.sp
                     )
                 )

@@ -53,7 +53,7 @@ fun nextFullMoon(date: LocalDate): LocalDate {
 }
 
 fun shortDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH))
+    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", appLocale()))
 
 fun uses24Hour(context: Context): Boolean =
     context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
@@ -70,10 +70,10 @@ fun showTime(time: String, use24: Boolean): String {
 }
 
 fun updatedText(millis: Long, use24: Boolean): String =
-    if (millis == 0L) "Not updated yet"
-    else "Updated " + Instant.ofEpochMilli(millis)
+    if (millis == 0L) tr("Not updated yet", "अभी अपडेट नहीं")
+    else tr("Updated ", "अपडेट ") + Instant.ofEpochMilli(millis)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern(if (use24) "d MMM, HH:mm" else "d MMM, h:mm a", Locale.ENGLISH))
+        .format(DateTimeFormatter.ofPattern(if (use24) "d MMM, HH:mm" else "d MMM, h:mm a", appLocale()))
 
 // The same moon shape the app draws, as a picture the widget can show.
 fun moonBitmap(fraction: Double, size: Int = 180): Bitmap {

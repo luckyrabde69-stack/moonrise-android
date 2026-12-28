@@ -58,7 +58,7 @@ fun CalendarScreen() {
             }
             Spacer(Modifier.weight(1f))
             Text(
-                month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
+                month.format(DateTimeFormatter.ofPattern("MMMM yyyy", appLocale())),
                 color = AppTheme.text,
                 fontSize = 20.sp
             )
@@ -71,7 +71,8 @@ fun CalendarScreen() {
         Spacer(Modifier.height(12.dp))
 
         Row(Modifier.fillMaxWidth()) {
-            listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach {
+            (if (Lang.hindi) listOf("सो", "मं", "बु", "गु", "शु", "श", "र")
+            else listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")).forEach {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(it, color = AppTheme.muted, fontSize = 11.sp)
                 }
@@ -151,10 +152,10 @@ fun CalendarScreen() {
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).border(2.dp, FullGold, CircleShape))
-            Text("  Full moon", color = AppTheme.muted, fontSize = 11.sp)
+            Text("  " + tr("Full moon", "पूर्णिमा"), color = AppTheme.muted, fontSize = 11.sp)
             Spacer(Modifier.width(20.dp))
             Box(Modifier.size(10.dp).background(AppTheme.text, CircleShape))
-            Text("  Today", color = AppTheme.muted, fontSize = 11.sp)
+            Text("  " + tr("Today", "आज"), color = AppTheme.muted, fontSize = 11.sp)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -190,24 +191,43 @@ private fun DayDetails(date: LocalDate) {
             Text(shortDate(date), color = AppTheme.muted, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${phase.name} · ${(phase.illumination * 100).roundToInt()}%",
+                "${phaseName(phase.name)} · ${(phase.illumination * 100).roundToInt()}%",
                 color = AppTheme.text,
                 fontSize = 18.sp
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                if (lat == null || lon == null) "Choose a location to see times."
+                if (lat == null || lon == null) tr("Choose a location to see times.", "समय देखने के लिए स्थान चुनें।")
                 else times?.let {
                     "↑ ${showTime(it.moonrise, use24)}    ↓ ${showTime(it.moonset, use24)}" +
-                        if (it.offline) "  (offline)" else ""
-                } ?: "Loading times…",
+                        if (it.offline) tr("  (offline)", "  (ऑफ़लाइन)") else ""
+                } ?: tr("Loading times…", "समय आ रहा है…"),
                 color = AppTheme.text,
                 fontSize = 15.sp
             )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr("Tithi: ", "तिथि: ") + remember(date, Lang.hindi) { tithiText(date, lat, lon) },
+                color = AppTheme.muted,
+                fontSize = 13.sp
+            )
+            val eclipse = remember(date) {
+                if (lat == null || lon == null) null
+                else nextEclipse(date, lat, lon)?.takeIf { eclipseNight(it) == date }
+            }
+            if (eclipse != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(eclipseName(eclipse), color = FullGold, fontSize = 15.sp)
+            }
             if (peak != null) {
                 Spacer(Modifier.height(6.dp))
                 val time = "%02d:%02d".format(Locale.US, peak.hour, peak.minute)
-                Text("Full moon at ${showTime(time, use24)}", color = AppTheme.text, fontSize = 15.sp)
+                Text(
+                    tr("Full moon at ", "पूर्णिमा का समय ") + showTime(time, use24) +
+                        if (isSupermoon(date)) tr("  · Supermoon", "  · सुपरमून") else "",
+                    color = AppTheme.text,
+                    fontSize = 15.sp
+                )
             }
         }
     }

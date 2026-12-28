@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.sp
 
 @Composable
@@ -34,6 +35,26 @@ fun MoonriseRoot() {
             }
         }
 
+        // Scrolled text fades away under the status bar and behind the buttons.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)))
+                .statusBarsPadding()
+                .height(16.dp)
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE000000), Color.Black))
+                )
+                .navigationBarsPadding()
+                .height(88.dp)
+        )
+
         // The buttons float over the screen, so the app shows behind them.
         Row(
             modifier = Modifier
@@ -42,14 +63,14 @@ fun MoonriseRoot() {
                 .padding(horizontal = 10.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("MOON", "FIND", "CALENDAR", "SETTINGS").forEachIndexed { index, title ->
+            listOf(tr("MOON", "चाँद"), tr("FIND", "खोजें"), tr("CALENDAR", "कैलेंडर"), tr("SETTINGS", "सेटिंग")).forEachIndexed { index, title ->
                 val selected = pager.currentPage == index
                 Button(
                     onClick = {
                         buzz(context)
                         scope.launch { pager.animateScrollToPage(index) }
                     },
-                    modifier = Modifier.weight(if (title.length > 4) 1.3f else 1f),
+                    modifier = Modifier.weight(if (index > 1) 1.3f else 1f),
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = 2.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -58,7 +79,7 @@ fun MoonriseRoot() {
                         contentColor = if (selected) Color.Black else Color(0xFFBBBBBB)
                     )
                 ) {
-                    Text(title, fontSize = 10.sp, letterSpacing = 1.sp, maxLines = 1)
+                    Text(title, fontSize = 10.sp, letterSpacing = spacing(1), maxLines = 1)
                 }
             }
         }

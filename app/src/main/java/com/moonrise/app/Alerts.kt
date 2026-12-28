@@ -26,47 +26,71 @@ private data class MoonAlert(
     val sendAt: LocalDateTime,
     val latest: LocalDateTime,
     val title: String,
-    val text: String
+    val text: String,
+    // Text to add after the moonrise time is filled in, or null if the time is not used.
+    val riseLead: String?
 )
 
 private fun prefs(context: Context) =
     context.getSharedPreferences("moonrise_data", Context.MODE_PRIVATE)
 
-// At most one alert a day: the full moon, or else an evening moonrise.
+private fun clock(time: LocalTime, use24: Boolean) =
+    showTime("%02d:%02d".format(java.util.Locale.US, time.hour, time.minute), use24)
+
+// At most one alert a day: an eclipse, else the full moon, else an evening moonrise.
 private fun alertFor(context: Context, date: LocalDate): MoonAlert? {
     val saved = prefs(context)
+    Lang.load(context)
     val lat = saved.getString("latitude", null)?.toDoubleOrNull() ?: return null
     val lon = saved.getString("longitude", null)?.toDoubleOrNull() ?: return null
     val use24 = uses24Hour(context)
-    val rise = try {
-        LocalTime.parse(localMoonTimes(date, lat, lon).moonrise)
-    } catch (e: Exception) {
-        null
+    val sky = saved.getBoolean("alert_sky", false)
+
+    if (sky) {
+        val eclipse = nextEclipse(date, lat, lon)
+        if (eclipse != null && eclipseNight(eclipse) == date) {
+            val peak = eclipse.peak.atZone(ZoneId.systemDefault()).toLocalDateTime()
+            // In the evening, or earlier if the eclipse comes before that.
+            val evening = date.atTime(20, 0)
+            val before = peak.minusHours(2)
+            return MoonAlert(
+                if (before < evening) before else evening,
+                date.atTime(QUIET_FROM),
+                eclipseName(eclipse),
+                tr("Deepest at ", "मध्य समय ") + clock(peak.toLocalTime(), use24) + ".",
+                null
+            )
+        }
     }
 
     val peak = fullMoonTime(date)
     if (peak != null) {
-        if (!saved.getBoolean("alert_full", false)) return null
-        val peakText = showTime(
-            "%02d:%02d".format(java.util.Locale.US, peak.hour, peak.minute), use24
-        )
-        val riseText = rise?.let { " Moonrise at ${showTime(it.toString(), use24)}." } ?: ""
+        val supermoon = sky && isSupermoon(date)
+        if (!supermoon && !saved.getBoolean("alert_full", false)) return null
         return MoonAlert(
             date.atTime(10, 0),
             date.atTime(QUIET_FROM),
-            "Full moon today",
-            "Full moon at $peakText.$riseText"
+            if (supermoon) tr("Supermoon today", "आज सुपरमून है")
+            else tr("Full moon today", "आज पूर्णिमा है"),
+            tr("Full moon at ", "पूर्णिमा का समय ") + clock(peak.toLocalTime(), use24) + ".",
+            tr(" Moonrise at ", " चंद्रोदय ")
         )
     }
 
-    if (!saved.getBoolean("alert_evening", false) || rise == null) return null
+    if (!saved.getBoolean("alert_evening", false)) return null
+    val rise = try {
+        LocalTime.parse(localMoonTimes(date, lat, lon).moonrise)
+    } catch (e: Exception) {
+        return null
+    }
     if (rise < LocalTime.of(17, 0) || rise >= QUIET_FROM) return null
 
     return MoonAlert(
         date.atTime(rise).minusMinutes(30),
         date.atTime(rise),
-        "Moonrise this evening",
-        "The moon rises at ${showTime(rise.toString(), use24)}."
+        tr("Moonrise this evening", "आज शाम का चंद्रोदय"),
+        "",
+        tr("The moon rises at ", "चाँद निकलेगा: ")
     )
 }
 
@@ -75,7 +99,7 @@ fun updateAlerts(context: Context) {
     val manager = WorkManager.getInstance(context)
     val saved = prefs(context)
 
-    if (!saved.getBoolean("alert_full", false) && !saved.getBoolean("alert_evening", false)) {
+    if (listOf("alert_full", "alert_evening", "alert_sky").none { saved.getBoolean(it, false) }) {
         manager.cancelUniqueWork("moon_alert_plan")
         manager.cancelUniqueWork("moon_alert_send")
         return
@@ -148,21 +172,18 @@ class AlertSendWorker(context: Context, params: WorkerParameters) :
 
         // Use the same moonrise time as the app; this falls back to the estimate offline.
         var text = alert.text
+        val lead = alert.riseLead
         val lat = prefs(context).getString("latitude", null)?.toDoubleOrNull()
         val lon = prefs(context).getString("longitude", null)?.toDoubleOrNull()
-        if (lat != null && lon != null) {
+        if (lead != null && lat != null && lon != null) {
             val rise = withContext(Dispatchers.IO) {
                 fetchMoonTimes(today, lat, lon, 5000).moonrise
             }
             if (rise != "--:--") {
-                val shown = showTime(rise, uses24Hour(context))
-                text = if (alert.title == "Full moon today") {
-                    text.replace(Regex("Moonrise at .*"), "Moonrise at $shown.")
-                } else {
-                    "The moon rises at $shown."
-                }
+                text = (text + lead + showTime(rise, uses24Hour(context)) + ".").trim()
             }
         }
+        if (text.isEmpty()) return Result.success()
 
         manager.notify(
             1,

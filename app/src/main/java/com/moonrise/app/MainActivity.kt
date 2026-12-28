@@ -175,6 +175,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         AppTheme.load(this)
+        Lang.load(this)
         scheduleMoonIcon(this)
         updateAlerts(this)
 
@@ -441,7 +442,7 @@ LaunchedEffect(
             lon
         )
 
-        locationMessage = "Location selected successfully"
+        locationMessage = tr("Location selected successfully", "स्थान चुन लिया गया")
     }
 
     val permissionLauncher =
@@ -454,7 +455,7 @@ LaunchedEffect(
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
 
             if (granted) {
-                locationMessage = "Getting your location..."
+                locationMessage = tr("Getting your location...", "आपका स्थान खोज रहे हैं...")
 
                 requestDeviceLocation(context) { location ->
                     if (location != null) {
@@ -465,11 +466,11 @@ LaunchedEffect(
                         )
                     } else {
                         locationMessage =
-                            "Unable to get location. Check GPS settings."
+                            tr("Unable to get location. Check GPS settings.", "स्थान नहीं मिला। GPS सेटिंग देखें।")
                     }
                 }
             } else {
-                locationMessage = "Location permission denied"
+                locationMessage = tr("Location permission denied", "स्थान की अनुमति नहीं मिली")
             }
         }
 
@@ -521,10 +522,10 @@ LaunchedEffect(
                     ) {
                         Column {
                             Text(
-                                "SELECTED DATE",
+                                tr("SELECTED DATE", "चुनी हुई तारीख"),
                                 color = Muted,
                                 fontSize = 9.sp,
-                                letterSpacing = 2.sp
+                                letterSpacing = spacing(2)
                             )
 
                             Spacer(Modifier.height(6.dp))
@@ -533,7 +534,7 @@ LaunchedEffect(
                                 selectedDate.format(
                                     DateTimeFormatter.ofPattern(
                                         "EEEE, dd MMMM yyyy",
-                                        Locale.ENGLISH
+                                        appLocale()
                                     )
                                 ),
                                 color = MoonColor,
@@ -564,16 +565,16 @@ LaunchedEffect(
                 }
 
                 Text(
-                    "MOON PHASE",
+                    tr("MOON PHASE", "चंद्र कला"),
                     color = Muted,
                     fontSize = 10.sp,
-                    letterSpacing = 3.sp
+                    letterSpacing = spacing(3)
                 )
 
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    phase.name,
+                    phaseName(phase.name),
                     color = MoonColor,
                     fontSize = 28.sp
                 )
@@ -581,10 +582,17 @@ LaunchedEffect(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    "${(phase.illumination * 100).roundToInt()}% illuminated",
+                    "${(phase.illumination * 100).roundToInt()}% " + tr("illuminated", "प्रकाशित"),
                     color = Muted,
                     fontSize = 14.sp
                 )
+
+                Spacer(Modifier.height(6.dp))
+
+                val tithi = remember(selectedDate, latitude, longitude, Lang.hindi) {
+                    tithiText(selectedDate, latitude, longitude)
+                }
+                Text(tr("Tithi: ", "तिथि: ") + tithi, color = MoonColor, fontSize = 14.sp)
 
                 Spacer(Modifier.height(16.dp))
 
@@ -603,10 +611,10 @@ LaunchedEffect(
                     ) {
                         Column {
                             Text(
-                                "NEXT FULL MOON",
+                                tr("NEXT FULL MOON", "अगली पूर्णिमा"),
                                 color = Muted,
                                 fontSize = 10.sp,
-                                letterSpacing = 2.sp
+                                letterSpacing = spacing(2)
                             )
 
                             Spacer(Modifier.height(6.dp))
@@ -616,9 +624,9 @@ LaunchedEffect(
 
                         Text(
                             when (daysLeft) {
-                                0L -> "On this day"
-                                1L -> "1 day"
-                                else -> "$daysLeft days"
+                                0L -> tr("On this day", "आज के दिन")
+                                1L -> tr("1 day", "1 दिन")
+                                else -> "$daysLeft " + tr("days", "दिन")
                             },
                             color = MoonColor,
                             fontSize = 18.sp
@@ -626,13 +634,15 @@ LaunchedEffect(
                     }
                 }
 
+                SkyCards(selectedDate, latitude, longitude, moonriseTime, use24, fullMoon)
+
                 Spacer(Modifier.height(32.dp))
 
                 Text(
-                    "LUNAR TIMINGS",
+                    tr("LUNAR TIMINGS", "चाँद का समय"),
                     color = Muted,
                     fontSize = 10.sp,
-                    letterSpacing = 3.sp
+                    letterSpacing = spacing(3)
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -643,22 +653,26 @@ LaunchedEffect(
                 ) {
 
                     TimingCard(
-                        title = "MOONRISE",
+                        title = tr("MOONRISE", "चंद्रोदय"),
                         time = showTime(moonriseTime, use24),
                         status = when {
-                            loadingTimings -> "Calculating..."
-                            timingMessage.startsWith("Timings calculated") -> "Local time"
+                            loadingTimings -> tr("Calculating...", "गणना हो रही है...")
+                            timingMessage.startsWith("Timings calculated") -> tr("Local time", "स्थानीय समय")
+                            timingMessage == "Offline estimate" -> tr(timingMessage, "ऑफ़लाइन अनुमान")
+                            timingMessage.startsWith("Select a location") -> tr(timingMessage, "स्थान चुनें")
                             else -> timingMessage
                         },
                         modifier = Modifier.weight(1f)
                     )
 
                     TimingCard(
-                        title = "MOONSET",
+                        title = tr("MOONSET", "चंद्रास्त"),
                         time = showTime(moonsetTime, use24),
                         status = when {
-                            loadingTimings -> "Calculating..."
-                            timingMessage.startsWith("Timings calculated") -> "Local time"
+                            loadingTimings -> tr("Calculating...", "गणना हो रही है...")
+                            timingMessage.startsWith("Timings calculated") -> tr("Local time", "स्थानीय समय")
+                            timingMessage == "Offline estimate" -> tr(timingMessage, "ऑफ़लाइन अनुमान")
+                            timingMessage.startsWith("Select a location") -> tr(timingMessage, "स्थान चुनें")
                             else -> timingMessage
                         },
                         modifier = Modifier.weight(1f)
@@ -671,7 +685,7 @@ LaunchedEffect(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf(false to "12 HOUR", true to "24 HOUR").forEach { (value, title) ->
+                    listOf(false to tr("12 HOUR", "12 घंटे"), true to tr("24 HOUR", "24 घंटे")).forEach { (value, title) ->
                         Button(
                             onClick = {
                                 buzz(context)
@@ -693,13 +707,26 @@ LaunchedEffect(
                     }
                 }
 
+                Spacer(Modifier.height(14.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        buzz(context)
+                        shareMoonCard(context, selectedDate, moonriseTime, moonsetTime, locationLabel)
+                    },
+                    enabled = !loadingTimings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(tr("Share this moon", "यह चाँद शेयर करें"), color = MoonColor)
+                }
+
                 Spacer(Modifier.height(28.dp))
 
                 Text(
-                    "LOCATION",
+                    tr("LOCATION", "स्थान"),
                     color = Muted,
                     fontSize = 10.sp,
-                    letterSpacing = 3.sp
+                    letterSpacing = spacing(3)
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -708,10 +735,10 @@ LaunchedEffect(
                 buzz(context)
                 if (cityQuery.isBlank()) {
                     locationMessage =
-                        "Please enter a city name"
+                        tr("Please enter a city name", "शहर का नाम लिखें")
                 } else {
                     searching = true
-                    locationMessage = "Searching city..."
+                    locationMessage = tr("Searching city...", "शहर खोज रहे हैं...")
 
                     Thread {
                         try {
@@ -749,7 +776,7 @@ LaunchedEffect(
                                     )
                                 } else {
                                     locationMessage =
-                                        "City not found. Try another name."
+                                        tr("City not found. Try another name.", "शहर नहीं मिला। दूसरा नाम लिखें।")
                                 }
                             }
                         } catch (e: Exception) {
@@ -758,7 +785,7 @@ LaunchedEffect(
                             ).post {
                                 searching = false
                                 locationMessage =
-                                    "Search failed. Check internet."
+                                    tr("Search failed. Check internet.", "खोज नहीं हुई। इंटरनेट देखें।")
                             }
                         }
                     }.start()
@@ -787,8 +814,12 @@ LaunchedEffect(
                             Spacer(Modifier.width(14.dp))
 
                             Column {
-                                Text(locationLabel, color = MoonColor, fontSize = 20.sp)
-                                Text(locationDetails, color = Muted, fontSize = 12.sp)
+                                Text(placeName(locationLabel), color = MoonColor, fontSize = 20.sp)
+                                Text(
+                                    if (latitude == null) tr(locationDetails, "GPS या शहर चुनें") else locationDetails,
+                                    color = Muted,
+                                    fontSize = 12.sp
+                                )
                             }
                         }
 
@@ -801,7 +832,7 @@ LaunchedEffect(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             placeholder = {
-                                Text("Search a city", color = Muted)
+                                Text(tr("Search a city", "शहर खोजें"), color = Muted)
                             },
                             singleLine = true,
                             shape = RoundedCornerShape(50),
@@ -838,7 +869,11 @@ LaunchedEffect(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("◎  Use my current location", color = MoonColor, fontSize = 14.sp)
+                            Text("◎  " + tr("Use my current location", "मेरा वर्तमान स्थान"), color = MoonColor, fontSize = 14.sp)
+                        }
+
+                        SavedPlaces(latitude, longitude, locationLabel) { place ->
+                            updateLocation(place.latitude, place.longitude, place.name)
                         }
                     }
                 }
@@ -897,7 +932,7 @@ LaunchedEffect(
                         showDatePicker = false
                     }
                 ) {
-                    Text("SELECT", color = MoonColor)
+                    Text(tr("SELECT", "चुनें"), color = MoonColor)
                 }
             },
             dismissButton = {
@@ -907,7 +942,7 @@ LaunchedEffect(
                         showDatePicker = false
                     }
                 ) {
-                    Text("CANCEL", color = Muted)
+                    Text(tr("CANCEL", "रद्द करें"), color = Muted)
                 }
             }
         ) {
