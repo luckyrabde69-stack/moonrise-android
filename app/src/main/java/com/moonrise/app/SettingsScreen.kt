@@ -136,6 +136,18 @@ fun SettingsScreen() {
             UserGuide()
         }
 
+        Section("PRIVACY AND CREDITS") {
+            Hint(
+                "No account, ads or tracking. Your location and settings are kept on your phone " +
+                    "(Android backup may copy them to your Google account). To get moon times, " +
+                    "your coordinates are sent to the US Naval Observatory. City search and city " +
+                    "names use your phone's location service. The camera picture is only shown " +
+                    "on screen, never saved or sent."
+            )
+            Spacer(Modifier.height(10.dp))
+            Hint("Eclipse Predictions by Fred Espenak, NASA's GSFC.")
+        }
+
         Spacer(Modifier.height(110.dp))
     }
 }
